@@ -26,6 +26,13 @@ if(VICEHOOK_SIM AND EXISTS "${VICEHOOK_SDK}/sim/CMakeLists.txt")
 endif()
 
 enable_testing()
+add_executable(seat_runtime_test src/seat_runtime_test.cpp)
+target_include_directories(seat_runtime_test PRIVATE "${VICEHOOK_SDK}/inc")
+target_compile_options(seat_runtime_test PRIVATE /W4 /WX /utf-8)
+add_test(NAME seat_runtime COMMAND seat_runtime_test)
+add_executable(input_hints_test src/input_hints_test.cpp)
+target_compile_options(input_hints_test PRIVATE /W4 /WX /utf-8 /UNDEBUG)
+add_test(NAME input_hints COMMAND input_hints_test)
 add_executable(scene_guard_test src/scene_guard_test.cpp)
 target_compile_definitions(scene_guard_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(scene_guard_test PRIVATE /W4 /WX /utf-8)
@@ -44,9 +51,9 @@ add_test(NAME vice_air COMMAND vice_air_test)
 add_executable(timeline_test src/test.cpp)
 target_include_directories(timeline_test PRIVATE "${VICEHOOK_SDK}/inc")
 add_test(NAME timeline COMMAND timeline_test)
-# The whole plugin in a small fake world (SDK/sim/vhsim.cpp): a ped dies and a car is wrecked at 1.5 s, then Page Down.
+# The whole plugin in a small fake world (SDK/sim/vhsim.cpp): a ped dies and a car is wrecked at 1.5 s, then Backtick.
 add_test(NAME rewind_world COMMAND vhsim $<TARGET_FILE:Rewind> --result PLAYER_PED_ID=7 --result DOES_ENTITY_EXIST=1
-  --result GET_ENTITY_HEALTH=150 --result GET_VEHICLE_ENGINE_HEALTH=1000.0 --result IS_VEHICLE_WINDOW_INTACT=1 --ticks 60 --key 0x22 --ticks 5
+  --result GET_ENTITY_HEALTH=150 --result GET_VEHICLE_ENGINE_HEALTH=1000.0 --result IS_VEHICLE_WINDOW_INTACT=1 --ticks 60 --key 0xC0 --ticks 5
   --expect "revived 1 (still dead 0), fixed 1 (still wrecked 0)" --expect "native ENTITY::FREEZE_ENTITY_POSITION(21, 0, 1)"
   --expect "native ENTITY::FREEZE_ENTITY_POSITION(21, 0, 0)" --expect "native ENTITY::FREEZE_ENTITY_POSITION(31, 0, 0)"
   --expect "native ENTITY::SET_ENTITY_INVINCIBLE(7, 0, 0)" --expect-not "RESURRECT_PED(7")

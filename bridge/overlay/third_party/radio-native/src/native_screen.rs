@@ -69,6 +69,7 @@ pub(crate) const SCREEN_NONE: u32 = 0;
 pub(crate) const SCREEN_RADIO: u32 = 2;
 const SCREEN_REWIND: u32 = 3;
 const REWIND_EDIT: u32 = 10;
+static REWIND_KEYBOARD: AtomicBool = AtomicBool::new(true);
 static REWIND_ENABLED: AtomicBool = AtomicBool::new(false);
 static REWIND_FAILED: AtomicBool = AtomicBool::new(false);
 static REWIND_CHANGED: AtomicBool = AtomicBool::new(false);
@@ -110,7 +111,8 @@ pub extern "C" fn cr_request_settings() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn cr_request_rewind(enabled: bool) {
+pub extern "C" fn cr_request_rewind(enabled: bool, keyboard: bool) {
+    REWIND_KEYBOARD.store(keyboard, Ordering::Release);
     REWIND_ENABLED.store(enabled, Ordering::Release);
     REWIND_FAILED.store(false, Ordering::Release);
     request_page(SCREEN_REWIND);
@@ -208,7 +210,9 @@ fn static_text(hash: u32) -> Option<*const c_char> {
         HASH_TITLE_RADIO => Some(c"CUSTOM RADIO SETTINGS".as_ptr()),
         HASH_TITLE_REWIND => Some(c"REWIND SETTINGS".as_ptr()),
         REWIND_TAB => Some(c"GAMEPLAY".as_ptr()),
-        0xC6AD_000C => Some(c"MISSIONS".as_ptr()),
+        0xC6AD_000C => Some(if REWIND_KEYBOARD.load(Ordering::Acquire) {
+            c"HOLD BACKTICK".as_ptr()
+        } else { c"HOLD LB + RB".as_ptr() }),
         0xC6AD_000D => Some(c"Allow mission rewinds".as_ptr()),
         _ => None,
     }
@@ -258,8 +262,10 @@ fn build(kind: u32) -> Screen {
         // hidden radio items or contextual pages ever enter this model.
         set_text(14, if REWIND_FAILED.load(Ordering::Acquire) {
             "Could not save Rewind-settings.ini. The previous setting is still active."
+        } else if REWIND_KEYBOARD.load(Ordering::Acquire) {
+            "Hold Backtick (` below Esc) to rewind. Release to resume. This option also allows mission gameplay. Cutscenes and mission progress stay unchanged."
         } else {
-            "Rewind gameplay while you control the character. Cutscenes and mission progress stay unchanged. When off, rewind also pauses if mission status is unknown."
+            "Hold LB + RB to rewind. Release to resume. This option also allows mission gameplay. Cutscenes and mission progress stay unchanged."
         });
         return Screen {
             tabs: vec![ScreenTab {
@@ -2363,7 +2369,11 @@ mod tests {
         // native widgets own Accept and Back. Only an actual change posts.
         crate::pause_entries::set_official_for_test(true);
         crate::READY.store(true, Ordering::Release);
-        cr_request_rewind(true);
+        cr_request_rewind(true, true);
+        assert_eq!(take_pending(), SCREEN_REWIND);
+        assert_eq!(unsafe { CStr::from_ptr(static_text(0xC6AD_000C).unwrap()) }, c"HOLD BACKTICK");
+        cr_request_rewind(true, false);
+        assert_eq!(unsafe { CStr::from_ptr(static_text(0xC6AD_000C).unwrap()) }, c"HOLD LB + RB");
         assert_eq!(take_pending(), SCREEN_REWIND);
         assert_eq!(take_pending(), SCREEN_NONE);
         let rewind = build(SCREEN_REWIND);

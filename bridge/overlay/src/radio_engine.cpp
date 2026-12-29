@@ -1170,6 +1170,7 @@ void RadioEngine::worker()
     int yt_fails = 0;   // YouTube songs in a row that gave no sound
 
     unsigned spot_song = 0;
+    std::shared_ptr<const std::vector<uint8_t>> spot_art;
     int spot_media = 0;
     int capture_target = 0;
     SpotifyCaptureWatch capture_watch;
@@ -1466,7 +1467,9 @@ void RadioEngine::worker()
             const bool probe = native && media == 1 && (feed_ == 0 || g_tuned_feed.load() == feed_);
             if (!probe) {
                 capture_watch = {};
-            } else if (matched && !capture_watch.failed()) {
+            } else if (!matched) {
+                capture_watch.session_absent();
+            } else if (!capture_watch.failed()) {
                 const auto stamp = GetTickCount64();
                 const bool started = capture_target == 1;
                 const auto signal = started ? spotcap_signal_ms() : 0;
@@ -1523,11 +1526,11 @@ void RadioEngine::worker()
                 continue;
             }
             if (!sp.found && spot_song != ~0u) {
-                spot_song = ~0u;
+                spot_song = ~0u;spot_art.reset();
                 publish_title(app, app, std::string("Open ") + app + " to play");
             }
             if (sp.found && sp.song_id != spot_song) {
-                spot_song = sp.song_id;
+                spot_song = sp.song_id;spot_art=sp.art;
                 if (sp.title.empty()) {
                     log_("custom-radio: [%s] nothing loaded in the player yet", app);
                     publish_title(app, app, std::string("Play a song in ") + app);
@@ -1535,6 +1538,13 @@ void RadioEngine::worker()
                     const std::string text = sp.artist.empty() ? sp.title : sp.artist + " - " + sp.title;
                     log_("custom-radio: [%s] %s", app, text.c_str());
                     publish_title(text, sp.title, sp.artist, {}, sp.art);
+                }
+            }else if(sp.found && !sp.title.empty() && sp.art!=spot_art){
+                // A late picture is the same track. Keep the counter used
+                // by rewind receipts, DJ scheduling and song-change hints.
+                std::lock_guard<std::mutex> lk(title_mx_);
+                if(np_.title==sp.title && np_.artist==sp.artist){
+                    np_.art=sp.art;spot_art=sp.art;
                 }
             }
             np_rate_ = 1000;

@@ -20,7 +20,7 @@ def run(case,steps):
     for v in ['PLAYER_PED_ID=7','DOES_ENTITY_EXIST=1','GET_ENTITY_HEALTH=150','GET_VEHICLE_ENGINE_HEALTH=1000.0','IS_VEHICLE_WINDOW_INTACT=1']:
         args+=['--result',v]
     for n in steps:
-        args+=['--ticks',str(n),'--key','0x22']
+        args+=['--ticks',str(n),'--key','0xc0']
     args+=['--ticks','8','--expect','Rewind: Vice Air v1 timing ready','--expect','Rewind: scene entry,']
     trace=work/(case+'.log')
     mapping=None;view=None;edges=[];fired=False;started=None
@@ -57,13 +57,13 @@ def run(case,steps):
             if mapping: K.CloseHandle(mapping)
             K.CloseHandle(h)
     t=trace.read_text('utf8',errors='replace').split('\npass expect')[0]+'\n'
-    assert p.returncode==0 and t.count('  key 34\n')==len(steps),(p.returncode,t[-350:])
+    assert p.returncode==0 and t.count('  key 192\n')==len(steps),(p.returncode,t[-350:])
     assert t.count('Rewind: scene entry,')==1
     if case=='blocked':
         assert not any(e[0] for e in edges) and 'Rewind: start,' not in t
         assert 'Rewind: scene exit' not in t and 'native ENTITY::GET_ENTITY_COORDS' not in t.split('Rewind: scene entry,')[-1]
     else:
-        _,a,b=t.split('  key 34\n')
+        _,a,b=t.split('  key 192\n')
         assert a.count('Rewind: start,')==1 and 'Rewind: end,' not in a
         assert a.count('Rewind: reverse audio cancel')==1
         assert a.count('Rewind: scene entry, cancelled, history cleared')==1 and a.count('Rewind: scene exit')==1

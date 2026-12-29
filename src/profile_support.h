@@ -3,6 +3,7 @@
 namespace vice_recovery {
 void initialize();
 bool freeRoam();
+bool phoneOpen();
 Profile sample();
 void begin();
 void reset();

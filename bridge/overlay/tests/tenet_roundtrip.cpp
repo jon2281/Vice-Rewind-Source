@@ -59,8 +59,8 @@ static void testBranch(){
     auto branch=[&](Timeline& l){
         const Reading ack{web,65644};
         l.tick(done,event+650,ack);
-        CHECK(l.accept_branch(done,event+650,ack));
-        CHECK(!l.accept_branch(done,event+650,ack));
+        CHECK(l.join_confirmed(done.serial,done,event+650,ack));
+        CHECK(!l.join_confirmed(done.serial,done,event+650,ack));
     };
     auto line=first();
     branch(line);
@@ -87,7 +87,7 @@ static void testBranch(){
         tl.tick(done,event+elapsed,ack);
         if(mode!=0){
             auto packet=done;if(mode==5)++packet.serial;
-            CHECK(!tl.accept_branch(packet,event+elapsed,ack));
+            CHECK(!tl.join_confirmed(done.serial,packet,event+elapsed,ack));
         }
         CHECK(!tl.available());
     }
@@ -95,7 +95,61 @@ static void testBranch(){
     line.tick({1,10,press,press},press,{web,90000});
     CHECK(line.tick({2,10,press,press+1000,980},press+1000,{web,91000}).action==Action::skip);
 }
+static void testQuickRepeat(){
+    const Clock end=t+3000;
+    const Signal done{2,9,t,end,3000};
+    auto first=[&](){
+        auto l=ready();
+        const auto d=l.tick(done,end,{web,83000});
+        CHECK(d.action==Action::seek && d.target==77000);
+        return l;
+    };
+    // Vary packet order, including a start and receipt in one frame.
+    for(unsigned delay:{156u,250u,300u,649u,650u,651u,850u,1000u}){
+        for(unsigned lag:{0u,15u}){
+            auto l=first();
+            const Clock press=end+delay;
+            const Signal next{1,10,press,press};
+            const Reading r{web,77000+int(delay+lag)};
+            if(delay>650)l.tick(done,end+650,{web,83650});
+            if(delay+lag>1000)continue;
+            CHECK(l.pending_receipt(9));
+            CHECK(l.join_confirmed(9,next,press+lag,r));
+            CHECK(!l.pending_receipt(9));
+            CHECK(l.tick(next,press+lag,r).action==Action::start);
+            const Signal finish{2,10,press,press+1000,1000};
+            const Reading last{web,78000+int(delay)};
+            auto d=l.tick(finish,press+1000,last);
+            CHECK(d.action==Action::seek && d.target==76000+int(delay));
+            for(unsigned i=1;i<1000;++i)
+                CHECK(l.tick(finish,press+1000+i,last).action==Action::quiet);
+        }
+    }
+    // An ordinary early poll and a delayed acknowledgement after two polls.
+    for(unsigned age:{156u,329u,650u,930u}){
+        auto l=first();
+        for(unsigned ms=650;ms<age;ms+=80)l.tick(done,end+ms,{web,83000+int(ms)});
+        const Reading ack{web,77000+int(age)};
+        CHECK(l.join_confirmed(9,done,end+age,ack));
+        CHECK(l.tick(done,end+age,ack).action==Action::quiet);
+        CHECK(l.available()>=14700); // 224 samples at 80 ms less 3 s and two reserved entries.
+    }
+    for(int mode=0;mode<8;++mode){
+        auto l=first();auto k=web;
+        if(mode==1)++k.session;
+        if(mode==2)++k.song;
+        if(mode==3)l.reset_playback();
+        if(mode==4)l.tick(done,end+650,{});
+        if(mode==5)k.route=Route::spotify;
+        const Clock age=mode==4?800:300;
+        Signal stamp{1,10,end+age,end+age};
+        if(mode==6)stamp.started=end-1;
+        CHECK(!l.join_confirmed(mode==0?8:9,stamp,end+age,{k,int(77000+age+(mode==7?4000:0))}));
+        CHECK(l.available()==0);
+    }
+}
 int main(){
+    testQuickRepeat();
     testBranch();
     testRoutes();
     vice_air::Publisher producer;

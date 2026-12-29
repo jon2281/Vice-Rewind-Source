@@ -17,7 +17,12 @@ public:
         cancel();id_=id;sent_=now;player_=key;target_=target;
         await_restore(id);
     }
-    Outcome observe(Clock now,const Reading& r){
+    bool pending()const{return id_ && !verified_;}
+    unsigned receipt()const {
+        return id_ && !verified_ && current_restore(id_) && confirmed.load()==id_ ? id_ : 0u;
+    }
+    Outcome observe(Clock now,const Reading& r){return observe(now,r,receipt());}
+    Outcome observe(Clock now,const Reading& r,unsigned observed){
         if(!id_)return Outcome::none;
         if(now<sent_ || !r.ok() || r.key!=player_) {
             const bool pending=!verified_;
@@ -25,7 +30,7 @@ public:
         }
         if(!verified_){
             if(now-sent_>2400){cancel();return Outcome::timeout;}
-            if(confirmed.load()==id_){
+            if(observed==id_ && current_restore(id_)){
                 verified_=now;
                 cancel_restore();
                 return Outcome::confirmed;

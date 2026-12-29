@@ -37,6 +37,13 @@ struct SpotifyState {
     // In-process native players only. Zero means the session cannot follow a rewind.
     std::uint64_t tenet_session = 0, tenet_sample_ms = 0;
     bool tenet_web = false;
+    bool player_web=false; // Actual Windows session, independent of rewind eligibility.
+    std::uint64_t metadata_ms=0;
+    bool current(bool web,std::uint64_t now) const{
+        if(!metadata_ms)return !web; // native Linux helper has no thumbnail
+        // Tick and media callbacks can sample a few milliseconds apart.
+        return web==player_web && (metadata_ms>=now ? metadata_ms-now<=100 : now-metadata_ms<2500);
+    }
 };
 
 void spotify_start(LogFn log, const SpotifyConfig& cfg);
@@ -57,6 +64,8 @@ void spotify_set_apple_preferences(const std::string& player, bool launch);
 // 2 = Apple Music (app or music.apple.com), 3 = TIDAL (app or listen.tidal.com).
 void spotify_set_active(int target);
 void spotify_set_playback(bool playing, float volume); // paired transport and per-app mixer level (0..1)
+void spotify_phone_resume(const SpotifyState& expected);
+void spotify_phone_cancel_resume();
 void spotify_next();
 void spotify_prev();
 void spotify_seek_by(int ms);

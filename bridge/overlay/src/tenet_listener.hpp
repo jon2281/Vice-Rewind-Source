@@ -24,6 +24,7 @@ public:
     void reset(){timeline_.reset_playback();reactions_.cancel();reversing_=hinted_=false;quiet_until_=0;}
     void close(){reader_.close();ready_=false;reset();timeline_={};reactions_={};}
     bool reversing()const{return reversing_;}
+    bool syncing()const{return reversing_ || (reactions_.pending() && GetTickCount64()<quiet_until_);}
     bool quiet()const{return reversing_ || GetTickCount64()<quiet_until_;}
     int take_line(bool safe){return reactions_.take(GetTickCount64(),safe);}
     const char* tick(fm::RadioEngine& engine,int feed,bool cabin,fm::LogFn log){
@@ -31,7 +32,10 @@ public:
         Signal msg;
         if(!reader_.read(now,msg))return nullptr;
         if(!ready_){ready_=true;log("tenet: timing connected, same-song sync enabled");}
-        if(!timeline_.due(msg,now))return nullptr;
+        // Snapshot the receipt before the media read so a concurrently
+        // confirmed seek cannot be paired with an older state snapshot.
+        const unsigned receipt=reactions_.receipt();
+        if(!timeline_.due(msg,now) && !timeline_.pending_receipt(receipt))return nullptr;
         Reading reading;
         fm::SpotifyState media;
         const int st=engine.station_index();
@@ -61,6 +65,8 @@ public:
             if(engine.tenet_cursor(seq,at))reading={{Route::local,feed,st,gen,seq,0},at};
             else gate="no local cursor";
         }else gate="unsupported source";
+        if(timeline_.join_confirmed(receipt,msg,now,reading))
+            log("tenet: #%u retained %llu ms confirmed history",receipt,(unsigned long long)timeline_.available());
         const auto history=timeline_.available();
         const auto d=timeline_.tick(msg,now,reading);
         const auto* source=label(reading.key.route);
@@ -83,10 +89,8 @@ public:
             log("tenet: #%u world back %u ms, skipped (%s), gate %s",msg.serial,msg.back,d.why,gate);
             return "Rewind: music sync skipped";
         }else if(!reversing_){
-            const auto outcome=reactions_.observe(now,reading);
+            const auto outcome=reactions_.observe(now,reading,receipt);
             if(outcome==Reactions::Outcome::confirmed){
-                if(timeline_.accept_branch(msg,now,reading))
-                    log("tenet: #%u retained %llu ms confirmed history",msg.serial,(unsigned long long)timeline_.available());
                 quiet_until_=now+8000;
                 log("tenet: #%u restore confirmed, position %d ms",msg.serial,reading.position);
                 return "Rewind: song position restored";

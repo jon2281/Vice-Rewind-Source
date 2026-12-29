@@ -53,10 +53,41 @@ int main() {
         assert(!g.same_track(v,true,true,true,212));
         assert(g.same_track(v,true,true,true,211));
         // Reappearance alone is never a receipt. Require an actual timeline shift.
-        assert(v.check(10080,12,5,true,45.401)==Result::waiting);
-        assert(v.check(10200,12,5,true,52.21)==Result::waiting);
-        assert(v.check(10200,12,5,true,45.521)==Result::verified);
-        assert(v.check(10200,13,5,true,45.521)==Result::unconfirmed);
+        assert(v.check(10080,12,5,true,45.401,211,true)==Result::waiting);
+        assert(v.check(10200,12,5,true,52.21,211,true)==Result::waiting);
+        assert(v.check(10200,12,5,true,45.521,211,true)==Result::verified);
+        assert(v.check(10200,13,5,true,45.521,211,true)==Result::unconfirmed);
+        // A later ordinary poll after a gap must still check duration.
+        assert(v.check(10300,12,5,true,45.621,182,true)==Result::unconfirmed);
+        assert(v.check(10300,12,5,true,45.621,0,true)==Result::unconfirmed);
+        assert(v.check(10300,12,5,true,45.621,211.25,true)==Result::verified);
+        assert(v.check(10300,12,5,true,45.621,211.251,true)==Result::unconfirmed);
+        assert(v.check(10300,12,5,true,45.621,std::numeric_limits<double>::quiet_NaN(),true)==Result::unconfirmed);
+    }
+    {
+        using namespace fm::tenet_media;
+        // Simulated source time is in 100 ns units and has its own epoch.
+        constexpr int64_t dispatch=134000000000000000ll;
+        constexpr auto observed=dispatch+3'000'000;
+        static_assert(!published_after(dispatch,dispatch-1,observed));
+        static_assert(!published_after(dispatch,dispatch,observed));
+        static_assert(!published_after(dispatch,observed+1,observed));
+        static_assert(published_after(dispatch,dispatch+1,observed));
+        static_assert(published_after(dispatch,observed,observed));
+        Request r{};
+        r.generation=12; r.song=5; r.sample=r.queued=10000;
+        r.position=24.800; r.destination=24360; r.duration=210;
+        Verification v{r,10000};
+        // A pre-command sample advances to 24.670 by extrapolation alone.
+        assert(r.matches(10000,24.370,210));
+        assert(v.check(10300,12,5,true,24.670,210,
+                       published_after(dispatch,dispatch-1'000'000,observed))==Result::waiting);
+        assert(v.check(10300,12,5,true,24.670,210,
+                       published_after(dispatch,observed+1,observed))==Result::waiting);
+        assert(v.check(10510,12,5,true,24.870,210,true)==Result::verified);
+        assert(v.check(11501,12,5,true,25.861,210,false)==Result::unconfirmed);
+        assert(v.check(10510,13,5,true,24.870,210,false)==Result::unconfirmed);
+        assert(v.check(10510,12,6,true,24.870,210,false)==Result::unconfirmed);
     }
 
 
@@ -106,13 +137,13 @@ int main() {
     assert(!prepare(q, s, s, 50000, 100010, 65, 3, false)); // now on Spotify
     assert(q.destination == 60000);
     Verification test{q, 100300};
-    assert(test.check(100350, 3, 2, true, 75.35) == Result::waiting);
-    assert(test.check(100770, 3, 2, true, 75.77) == Result::waiting);
-    assert(test.check(100770, 3, 2, true, 60.42) == Result::verified);
-    assert(test.check(100770, 3, 2, false, 60.42) == Result::unconfirmed);
-    assert(test.check(100770, 4, 2, true, 60.42) == Result::unconfirmed);
-    assert(test.check(100770, 3, 3, true, 60.42) == Result::unconfirmed);
-    assert(test.check(102000, 3, 2, true, 77.0) == Result::unconfirmed);
+    assert(test.check(100350, 3, 2, true, 75.35,120,true) == Result::waiting);
+    assert(test.check(100770, 3, 2, true, 75.77,120,true) == Result::waiting);
+    assert(test.check(100770, 3, 2, true, 60.42,120,true) == Result::verified);
+    assert(test.check(100770, 3, 2, false, 60.42,120,true) == Result::unconfirmed);
+    assert(test.check(100770, 4, 2, true, 60.42,120,true) == Result::unconfirmed);
+    assert(test.check(100770, 3, 3, true, 60.42,120,true) == Result::unconfirmed);
+    assert(test.check(102000, 3, 2, true, 77.0,120,true) == Result::unconfirmed);
     s.tenet_web = false;
     assert(prepare(q, s, s, 0, 100020, 65, 3, false));
     assert(q.destination == 0 && !q.web);

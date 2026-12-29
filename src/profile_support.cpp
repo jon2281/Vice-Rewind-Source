@@ -42,7 +42,7 @@ void initialize(){
     logLine(!ready ? "Rewind: profile readers unavailable" :
         writeAllowed && hasSetter ? "Rewind: experimental profile restore requested" : "Rewind: profile observe only");
 }
-bool freeRoam(){
+static bool bindUI(){
 #ifdef VICE_HAS_VISE_STATUS
     if(!ui.ctx){
         using GetUi=int(VISE_CALL*)(void*,uint32_t);
@@ -55,6 +55,23 @@ bool freeRoam(){
            !a.ctx || !a.mission_flag_get)return false;
         ui=a;
     }
+    return true;
+#else
+    return false;
+#endif
+}
+bool phoneOpen(){
+#ifdef VICE_HAS_VISE_STATUS
+    if(bindUI() && ui.size>=offsetof(vise_gameui_api_v1,phone_is_open)+sizeof(ui.phone_is_open) && ui.phone_is_open){
+        int32_t on=0;
+        return ui.phone_is_open(ui.ctx,&on)==VISE_OK && on!=0;
+    }
+#endif
+    return false;
+}
+bool freeRoam(){
+#ifdef VICE_HAS_VISE_STATUS
+    if(!bindUI())return false;
     int32_t value=-1;
     if(ui.mission_flag_get(ui.ctx,&value)!=VISE_OK){ui={};return false;}
     return value==0;

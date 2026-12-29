@@ -35,9 +35,7 @@ struct Gap {
     }
     bool same_track(const Verification& receipt, bool same_object, bool same_track_key,
                     bool playing, double duration) const noexcept {
-        return used && same_object && same_track_key && playing &&
-            std::isfinite(duration) && duration > 0 &&
-            std::abs(duration - receipt.original.duration) <= .25;
+        return used && same_object && same_track_key && playing && receipt.same_duration(duration);
     }
 };
 } // namespace fm::tenet_media

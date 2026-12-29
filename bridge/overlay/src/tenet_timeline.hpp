@@ -110,23 +110,35 @@ public:
         startPosition_=-1;
         interrupted_=nullptr;
     }
-    // Called only after the player acknowledged this same seek. The first
-    // reading must be fresh and agree with the seek destination as well.
-    bool accept_branch(const Signal& msg,Clock now,const Reading& r){
+    // A valid receipt may arrive before the normal post-seek poll. If the
+    // next start is already visible, anchor the final sample to the start
+    // timestamp, never to a later render frame. No speculative seek.
+    bool pending_receipt(unsigned id) const {
+        return id && pending_.id==id && phase_==2 && seen_==id;
+    }
+    bool join_confirmed(unsigned id,const Signal& msg,Clock now,const Reading& r){
         auto& b=pending_;
-        const unsigned id=b.id;
-        b.id=0;
-        if(!id || msg.phase!=2 || msg.serial!=id || phase_!=2 || seen_!=id ||
-           msg.event!=b.event || now<=b.event || now-b.event>1000 ||
-           !r.ok() || r.key!=b.key || song_!=r.key || size_!=1 ||
-           last(0).time!=now || last(0).position!=r.position ||
-           std::abs((long long)r.position-b.target-(long long)(now-b.event))>250) return false;
+        if(!pending_receipt(id))return false;
+        const bool atStart=msg.phase==1 && msg.serial && msg.serial!=id &&
+            msg.started>b.event && msg.started<=now && now-msg.started<=500;
+        const bool latched=msg.phase==2 && msg.serial==id && msg.event==b.event;
+        if(!(atStart || latched) || now<=b.event || now-b.event>1000 ||
+           !r.ok() || r.key!=b.key || song_!=r.key ||
+           std::abs((long long)r.position-b.target-(long long)(now-b.event))>250){
+            b.id=0;
+            return false;
+        }
+        const Clock end=atStart? msg.started:now;
+        const int pos=r.position-int(now-end);
+        if(pos<0){b.id=0;return false;}
         head_=size_=0;
         for(unsigned i=0;i<b.count;i++) history_[head_++]=b.prefix[i];
         history_[head_++]={b.event,b.target};
-        history_[head_++]={now,r.position};
+        history_[head_++]={end,pos};
         size_=head_;
         head_%=static_cast<unsigned>(history_.size());
+        b.id=0;
+        next_=now+80;
         return true;
     }
     Clock available() const {
@@ -179,6 +191,10 @@ public:
             return d;
         }
         if(previousPhase==1 || sig.phase>2){forget();return {Action::cancel,-1,"cancelled"};}
+        // Never join an old prefix across a gap, a different player, or
+        // a different song, even if that player returns during verification.
+        if(pending_.id && (!current.ok() || current.key!=pending_.key ||
+           now<pending_.event || now-pending_.event>1000)) pending_.id=0;
         sample(now,current);
         return {};
     }

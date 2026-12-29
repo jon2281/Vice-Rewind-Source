@@ -8,6 +8,7 @@ namespace vice_rewind {
 // Shared by the script and UI in one module, separate from radio.ini.
 inline std::mutex settings_lock;
 inline std::wstring settings_file;
+inline std::atomic<bool> keyboard{true};
 inline std::atomic<bool> allowed{true};
 inline bool mission_rewinds() noexcept {return allowed.load();}
 inline void load_options(const std::wstring& plugin_dir) {

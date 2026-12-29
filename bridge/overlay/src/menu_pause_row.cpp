@@ -30,7 +30,7 @@ extern "C" {
     bool cr_publish(const Wire*,size_t);
     bool cr_install(uintptr_t,bool,bool);
     void cr_request_settings();
-    void cr_request_rewind(bool enabled);
+    void cr_request_rewind(bool enabled,bool keyboard);
     void cr_rewind_saved(bool enabled,bool failed);
     bool cr_exit_sidebar_supported();
     void cr_set_exit_sidebar(bool registered);
@@ -95,7 +95,7 @@ void request_exit_page(){ request_sidebar_page(true); }
 void request_rewind_page(){
     exit_prompt=false;
     selected=&rewind_page;
-    cr_request_rewind(vice_rewind::mission_rewinds());
+    cr_request_rewind(vice_rewind::mission_rewinds(),vice_rewind::keyboard.load());
 }
 }
 // Native UI commands can arrive after the key was released. Default to

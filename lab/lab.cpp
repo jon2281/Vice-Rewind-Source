@@ -21,7 +21,7 @@
 //   vanish          every car but the player's goes, as when the game takes them away
 //   door            each test car loses its driver's door; home: the player back to the car park
 //   clean 0|1       deletes every loose piece and wheel of the test cars; 1: takes them over first
-//   hold SECONDS    Page Down held that long: Rewind runs
+//   hold SECONDS    Backtick held that long: Rewind runs
 //   shot N          mods/shot-N.png
 #include <chrono>
 #include <cstdio>
@@ -319,7 +319,7 @@ void main_() {
         const double t = now();
         if (god) ENTITY::SET_ENTITY_INVINCIBLE(PLAYER::PLAYER_PED_ID(), TRUE);
         if (release > 0 && t >= release) {
-            keybd_event(VK_NEXT, 0, KEYEVENTF_KEYUP | KEYEVENTF_EXTENDEDKEY, 0);
+            keybd_event(VK_OEM_3, 0, KEYEVENTF_KEYUP, 0);
             release = 0;
         }
         carriers();
@@ -654,7 +654,7 @@ void main_() {
         } else if (word == "parts") {
             parts(a);
         } else if (word == "hold") {
-            keybd_event(VK_NEXT, 0, KEYEVENTF_EXTENDEDKEY, 0);
+            keybd_event(VK_OEM_3, 0, 0, 0);
             release = now() + a;
         } else if (word == "shot") {
             char name[64];

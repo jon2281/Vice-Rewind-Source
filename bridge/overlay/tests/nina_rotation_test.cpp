@@ -119,7 +119,7 @@ static void pass(int voice,int bank){
         host.close();start(voice);
         const int native[]={1,27,36,70,98,27};
         const int studio[]={73,27,79,80,45,27};
-        int id=(voice?studio:native)[i-18];
+        int id=(voice && voice!=3?studio:native)[i-18];
         REQUIRE(host.speak(false,voice,id,true,true)==id);
         play(i,bank);seen.insert(i);
     }
@@ -155,6 +155,19 @@ static void run(const fs::path& source){
     pass(2,2);
     fs::rename(root/"hidden",root/"dj");
     pass(0,0);
+    fs::rename(root/"dj",root/"hidden");
+    pass(3,1);pass(3,2);pass(3,0);
+    fs::rename(root/"hidden",root/"dj");
+    {
+        fm::dj::Schedule q;
+        for(int i=0;i<20;++i)REQUIRE(!q.welcome(true,2,"first",.25,true,30));
+        REQUIRE(!q.welcome(true,2,"first",.25,false,30));
+        for(int i=0;i<31;++i)REQUIRE(!q.welcome(true,2,"first",.25,true,30));
+        REQUIRE(q.welcome(true,2,"first",.25,true,30));
+        REQUIRE(q.cooldown==30);
+        q.leave();q.cooldown=0;
+        for(int i=0;i<50;++i)REQUIRE(!q.welcome(true,2,"second",.25,true,30));
+    }
     // The forced After Dark ticket must always play originals, without advancing the guest bank.
     std::ofstream(base/"NinaAfterDark.once",std::ios::binary)<<"NINA4-V1";
     start(0);

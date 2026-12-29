@@ -52,8 +52,23 @@ struct Schedule {
     std::string previous;
     double listening = 0, settled = 0, cooldown = 0;
     bool reaction = false;
-    void leave() { station = -1; previous.clear(); reaction = false; settled = 0; }
-    Break tick(int source, const std::string& identity, double dt, bool safe, int interval, int spacing) {
+    // A dedicated host is audible even on a long first track. Do not talk
+    // over pre-roll, dialogue, rewind, news or a series of cold-start skips.
+    bool welcomed=false;
+    double steady=0;
+    int first_source=-1;
+    std::string first_id;
+    bool welcome(bool nina,int source,const std::string& id,double dt,bool safe,int spacing){
+        if(welcomed)return false;
+        if(!nina || !safe || id.empty() || cooldown>0 || reaction || source!=first_source || id!=first_id){
+            steady=0;first_id=id;first_source=source;return false;
+        }
+        steady+=std::clamp(dt,0.,.25);
+        if(steady<8.)return false;
+        welcomed=true;cooldown=spacing;return true;
+    }
+    void leave() { steady=0;first_source=-1;first_id.clear();station = -1; previous.clear(); reaction = false; settled = 0; }
+    Break tick(int source, const std::string& identity, double dt, bool safe, int interval, int spacing, bool atTail=false) {
         if (source < 0) { leave(); return Break::none; }
         if (source != station) { leave(); station = source; previous = identity; }
         dt = std::clamp(dt, 0., 0.25);
@@ -67,9 +82,15 @@ struct Schedule {
             if (safe) { cooldown = spacing; return Break::reaction; }
             return Break::none;
         }
-        if (!changed || !safe || settled < 5.0 || cooldown > 0) return Break::none;
+        if (!safe || settled < 5.0 || cooldown > 0) return Break::none;
+        if (atTail && !changed && !identity.empty() && interval>0 && listening>=60.*interval) {
+            listening=0;
+            cooldown=spacing;
+            return Break::bulletin;
+        }
+        if (!changed) return Break::none;
         cooldown = spacing;
-        if (interval > 0 && listening >= 60.0 * interval) {
+        if (!atTail && interval > 0 && listening >= 60.0 * interval) {
             listening = 0;
             return Break::bulletin;
         }
@@ -164,8 +185,10 @@ class Host {
                 if(slot==13 && nina::bank_of(loaded_take)==nina::Original)loaded_tag=2;
                 return true;
             }
+            if(voice==3)return false;
             return load(id<0 ? (voice ? -1 : -1-((-id-1)%8)) : (voice ? 2 : 3),voice);
         }
+        if(voice==3 && (id<1001 || id>1120))return false;
         // News Desk IDs occupy separate slots, even if the optional bank is installed later.
         if(id>=1091 && id<=1120) {
             if(expanded && extra_clip(id-1091))return true;
@@ -269,8 +292,9 @@ class Host {
                 if(ok)loaded_tag=id-2100;
                 else next_preview=id==2104 ? 0 : id-2099;
             }else{
-                if(event)try {ok=event_clip(voice?studio_event(id):id);} catch (...) {}
+                if(event)try {ok=event_clip(voice==3 || !voice ? id : studio_event(id));} catch (...) {}
                 if(favorite)try {ok=favorite_clip();} catch (...) {}
+                if(!ok && voice==3 && (event || favorite))try{ok=load(rotation.nina_pick(false,0,false,false),3);}catch(...){}
                 if(!ok)try { ok=id==2000 ? render_song(song,artist,clip) : load(id,voice); } catch (...) {}
             }
             if (!ok) failure=id;
@@ -349,17 +373,19 @@ public:
         return true;
     }
     void set_level(int percent) {requested_level.store(std::clamp(percent,0,100)*.01f);}
-    int voice(int preference) const {return preference==0 && original ? 0 : preference==2 ? 2 : 1;}
+    int voice(int preference) const {return preference==3 && rotation.nina ? 3 : preference==0 && original ? 0 : preference==2 ? 2 : 1;}
     int speak(bool after,int preference=1,int forced=0,bool filter=true,bool local_event=false,bool favorite=false) {
         if(!loader.joinable() || busy() || requested_level.load()<=0.f) return 0;
         std::lock_guard<std::mutex> guard(lock);
         voice_id=voice(preference);
-        const int id=rotation.pick(after,voice_id!=0,forced,filter);
+        const int id=voice_id==3 ?
+            rotation.nina_pick(after,forced,local_event && filter,favorite && !local_event && !after && !forced && filter) :
+            rotation.pick(after,voice_id!=0,forced,filter);
         if(!id)return 0;
         request=id;
         // Suppressed requests become generic draws. Never override such draws.
         event_take=local_event && filter && !after && forced>0 && forced==id &&
-                   (voice_id==0 ? !plausible_joke(id) : rotation.nina && studio_event(id)!=0);
+                   (voice_id==3 ? nina::event(id)>=0 : voice_id==0 ? !plausible_joke(id) : rotation.nina && studio_event(id)!=0);
         favorite_take=favorite && !local_event && !after && !forced && filter && (voice_id==0 || rotation.nina);
         cancel=false;
         phase=queued;

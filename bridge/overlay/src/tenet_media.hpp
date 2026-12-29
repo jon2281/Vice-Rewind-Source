@@ -44,16 +44,30 @@ inline bool prepare(Request& slot, const SpotifyState& expected, const SpotifySt
     return true;
 }
 
+// Compare media publication times in their own clock domain. Polling the
+// player's unchanged timeline later can advance its extrapolated position
+// without any acknowledgement from the player.
+template<class SourceTime>
+constexpr bool published_after(SourceTime dispatch, SourceTime updated, SourceTime observed) noexcept {
+    return dispatch > SourceTime{} && updated > dispatch && updated <= observed;
+}
+
 // A successful SMTC operation can still be ignored by the actual player. Require
 // a later, independently sampled timeline near the target and away from the old one.
 enum class Result { waiting, verified, unconfirmed };
 struct Verification {
     Request original{};
     uint64_t sent = 0;
-    Result check(uint64_t now, uint64_t generation, unsigned song, bool playing, double position) const {
-        if (!sent || now - sent > 1500 || generation != original.generation ||
-            song != original.song || !playing) return Result::unconfirmed;
-        if (now - sent < 140) return Result::waiting;
+    bool same_duration(double duration) const noexcept {
+        return std::isfinite(duration) && duration > 0 &&
+               std::abs(duration - original.duration) <= .25;
+    }
+    Result check(uint64_t now, uint64_t generation, unsigned song, bool playing, double position,
+                 double duration, bool newPublication) const noexcept {
+        if (!sent || now < sent || now - sent > 1500 || generation != original.generation ||
+            song != original.song || !playing || !same_duration(duration)) return Result::unconfirmed;
+        if (now - sent < 140 || !newPublication || !std::isfinite(position) ||
+            position < 0 || position >= duration) return Result::waiting;
         const double projected = original.destination * .001 + (now - sent) * .001;
         const double noSeek = original.position + (now - original.sample) * .001;
         return std::abs(position - projected) <= .48 && std::abs(position - noSeek) > .35
