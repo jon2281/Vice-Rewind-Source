@@ -1,109 +1,58 @@
-# Tenet-VI: rewind time in GTA VI
+![Vice Rewind • Preview 5.2 • Take back the last 15 seconds](docs/vice-rewind.svg)
 
-**English** | [Français](./README.fr.md)
+<p align="center">
+  Built on <a href="https://github.com/Wilnox23/Tenet-VI/tree/v0.8.7"><strong>Tenet-VI v0.8.7</strong></a> by <a href="https://github.com/Wilnox23"><strong>Wilnox23</strong></a> · <a href="https://github.com/jon2281/Vice-Rewind-Source">Source fork and history</a><br>
+  <sub>ViceHook · GTA VI NativeDB · Kerosene · VISE · <a href="CREDITS.md">All credits and licenses</a></sub>
+</p>
 
-Hold a button and the whole world runs backwards, live, for up to **15 seconds**: you, the people, the traffic, explosions, sound, police. It is not a video: you can look around while it happens, and play on from wherever you let go. The mod is one file, `Rewind.asi`.
+<p align="center">Missed a turn? Rewind the drive and the game audio, then let go and try it again.</p>
+<p align="center">
+  <a href="https://github.com/jon2281/Vice-Rewind/releases/download/v5.2-preview/Vice-Rewind-5.2-Preview-Windows-x64.zip"><strong>Download Vice Rewind 5.2 Preview · Windows x64</strong></a>
+  &nbsp; <img align="absmiddle" alt="Windows ZIP downloads" src="https://raw.githubusercontent.com/jon2281/Vice-Rewind/download-counts/windows.svg">
+</p>
+<p align="center"><a href="#install">Install</a> · <a href="#music-and-dj-nina">Music and DJ Nina</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.2-preview">Release notes and checksum</a></p>
 
-Current version: **v0.8.7** (still in testing). Every version is in the [changelog](./CHANGELOG.md).
+**Offline Story Mode only.** Use one rewind plug-in at a time. Vice Rewind replaces Tenet-VI in this profile.
 
-> Offline story mode only.
-
-## What you need
-
-- Grand Theft Auto VI, Xbox Series build `1.0.2.1`, running in VODKA (tested with 0.9.2)
-- [ViceHook](https://github.com/0x000NULL/vicehook/releases) `0.31.0` or newer
+![Hold LB and RB together or hold Page Down. Wait at the oldest point. Release to resume.](docs/controls.svg)
 
 ## Install
 
-1. Back up your saves.
-2. Start the game once with VODKA, then close it.
-3. Unzip ViceHook and run its `install.bat`.
-4. Download `Rewind-v0.8.7.zip` from the [Releases page](https://github.com/Wilnox23/Tenet-VI/releases) and unzip it.
-5. Copy only `Rewind.asi` into VODKA's `mods` folder, next to `ViceHook.dll`.
-6. Start the game.
+Tested with **Vodka Continued 1.1.2** and VISE on Windows x64. You need a working, compatible setup with the [ViceHook](https://github.com/0x000NULL/vicehook/releases) APIs. Upstream targets game build 1.0.2.1 and ViceHook 0.31.0 or newer. The game and loader are separate.
 
-To uninstall, delete `Rewind.asi` from `mods`.
+Back up your saves, close the game and launcher, then extract the ZIP. Use a separate profile for this preview.
 
-## Controls
+| What you want | What to copy |
+| --- | --- |
+| **Rewind in free roam** | From **1 - Rewind**, copy `plugins/Rewind.asi` into the launcher’s `plugins` folder. Move any existing copy of Tenet-VI or Rewind outside the loader folders first. |
+| **Also use Vice Air R5.4** | Do step 1, then back up your existing `gta6-custom-radio.asi` outside the launcher. Replace it with the one from **2 - Vice Air R5.4 (optional)**. Keep your radio data folder. |
 
-| Action | Xbox controller | Keyboard |
-|---|---|---|
-| Rewind (hold) | **LB + RB**, pressed together | **Page Down** |
+Enable the plug-ins in your active profile. **For your first drive**, let the game record 20 seconds in free roam. Hold **LB + RB** together or hold **Page Down**. Release when you’re ready to drive again. At **Start of rewind**, the timer waits for you to release.
 
-Let go to play on from there.
+## Music and DJ Nina
 
-## What goes back
+Already use [Vice Air Radio R5.4](https://github.com/jon2281/Vice-Air-Radio)? The optional add-on connects rewind to the radio. It also supplies **Pause → Rewind Settings**, the playable mission switch and a signal that clears rewind history during detected protected scenes. Without it, stick to free roam.
 
-| | State |
-|---|---|
-| You, people and vehicles: places, speeds, animations, clothes, wheels | Works |
-| Deaths, falls, wounds, damaged vehicles | Works |
-| Traffic the game had already removed: made again, with its drivers | Works, some cars get lost |
-| Explosions, fire, smoke, burns, marks on the ground | Works |
-| Grenades, sticky bombs, rockets, bullets and ammo | Works |
-| Broken or moved objects (signs, posts, fences) | Works |
-| Police: stars and what they know about you | Works |
-| Sound, played backwards | Works |
-| Trains, motorcycles and bicycles, parachutes | Written, not checked enough |
-| Criminal profile and relationship | Does not work yet |
-| Rewinding after you die | Not done |
+- **Same song.** With Vice Air playing through game audio, the add-on asks a supported player to return to the earlier point in that song. If the song changes during rewind, the new one keeps playing. Give the music a full second to return before rewinding again.
+- **Nina’s reactions.** Install DJ Nina through Vice Air R5.4 Setup first. Copy the three folders in **Optional DJ Nina** into `plugins/gta6-custom-radio/dj-r4`. Back up matching folders first. The pack adds 68 recordings, including 12 rewind reactions. With Nina enabled, a line can play after a confirmed jump when there’s room for a break. No AI generator needs to run.
+- **Quick hold.** An optional setting changes the controller hold from 0.3 to 0.1 seconds during a low-health warning in confirmed free roam. See the example in folder 1. Keep Criminal Profile comparison read-only.
 
-## Known problems
+## What to expect
 
-- **Other mods that change animations** (Kerosene, for one) use the same place in the game. The rewind then runs without animations: people slide. Remove the other mod to get them back. `ViceHook.log` says `Bones OFF` when this happens.
-- The frame rate drops during a rewind, mostly after driving fast.
-- The game has crashed a few times during testing, without a proven cause.
+This preview covers up to 15 seconds of recent gameplay. It cannot reverse a completed death, restore a checkpoint or replay every NPC line. Some background activity can continue. Traffic and damaged objects may return imperfectly.
 
-If it crashes, open an issue with `mods/ViceHook.log` and `mods/ViceHook-crash.txt`, copied **before** you start the game again. Remove your Windows user name from them first: the paths can contain it.
+Three Spotify rewinds reached their requested positions in our latest drive. A rapid second rewind can miss the music jump. A stale media timestamp or two tracks sharing a title and artist can also give a misleading confirmation. [Test results and next steps](docs/testing.md)
 
-## Visual effect
+**To remove**, close the game. Remove the plug-in and any optional voice folders you added, then restore your backed-up files. The R5.4 installer can replace the optional radio add-on during an update.
 
-`Rewind-effet.txt` is created next to `Rewind.asi` the first time, and read again at every rewind (French key names are also accepted):
+[Changes from Tenet-VI](CHANGES.md) · [Build and test](BUILD.md) · [Radio add-on source](bridge/README.md) · [Credits](CREDITS.md) · [GPL v3](LICENSE) · [Report an issue](https://github.com/jon2281/Vice-Rewind/issues/new)
 
-| Key | What it sets | Values |
-|---|---|---|
-| `effect` | the effect | `sandevistan`, `basic`, `none` |
-| `style` | the colours | `edgerunners`, `red`, `rgb` (rainbow) |
-| `background_strength` | how strongly the background is tinted | `0` to `100` |
-| `copies` | trailing copies | `0` to `16` |
-| `spacing` | distance between two copies, in metres | e.g. `0.45` |
-| `duration` | seconds before a copy fades | e.g. `1.6` |
-| `background`, `copy_start`, `copy_middle`, `copy_end` | your own colours: background, first, middle and last copy | `RRGGBB` |
+---
 
-## Build it yourself
+**More by jon2281** · [Vice Air Radio](https://github.com/jon2281/Vice-Air-Radio) for music and the phone player · [Vodka Presence](https://github.com/jon2281/Vodka-Presence) for spoiler-free Discord activity
 
-Visual Studio 2022 (MSVC x64) and CMake 3.21 or newer:
+## Working with this fork
 
-```bash
-cmake -B build -A x64
-cmake --build build --config Release -- -m
-ctest --test-dir build -C Release --output-on-failure
-```
+The [Vice Rewind release page](https://github.com/jon2281/Vice-Rewind) hosts the original downloads and counters. This branch carries Preview 5.2 on top of Wilnox23’s original history. The [French guide](README.fr.md) and changelogs describe the upstream project. Use [BUILD.md](BUILD.md) for the Vice Rewind build.
 
-Or `./b.sh` in Git Bash, which does all three. The result is `build/Release/Rewind.asi`. On GitHub, **Actions > Build > Run workflow** builds a zip ready to install.
-
-```text
-licenses/               licence of Kerosene, for the zip
-SDK/                    ViceHook headers, library and offline simulator
-src/plugin.cpp          main loop: record, rewind, let go
-src/timeline.h          the last 15 seconds, and what lies between two moments
-src/world.*             the game's people, vehicles, objects, projectiles and marks
-src/poses.*             skeletons, wheels and cloth
-src/particles.*         smoke and fire
-src/explosions.*        explosions undone or resumed
-src/audio.*             sound backwards
-src/tasks.*             what people were doing
-src/police.*, stats.*, clothes.*   wanted records, statistics, outfit
-src/effect.*            the visual effect
-src/*test.cpp           offline tests
-lab/lab.cpp             RewindLab.asi, scenes for testing in the game (not needed to play)
-```
-
-## Licence and credits
-
-- Tenet-VI is under the **GNU GPL-3.0** ([LICENSE](./LICENSE)).
-- **ViceHook SDK** (`SDK/`): MIT, © 2026 Ethan Aldrich ([licence](./SDK/LICENSE-vicehook)).
-- **GTA VI NativeDB** (`SDK/inc/natives.h`), from ScriptHook VI: CC BY 4.0 ([licence](./SDK/LICENSE-nativedb)).
-- **Kerosene** (MIT): layout of the police records (`src/police.cpp`, research by Gamen0ut) and how clothes are put on (`src/clothes.cpp`, research by nvianin and arcalone) ([licence](./licenses/Kerosene-MIT.txt)).
-
-Not affiliated with Rockstar Games or Take-Two Interactive.
+[Experimental source and open tests](https://github.com/jon2281/Vice-Rewind-Source/tree/preview/rewind-5.3.7) · [Credits and licenses](CREDITS.md)

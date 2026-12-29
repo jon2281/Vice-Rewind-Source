@@ -1,3 +1,5 @@
+> **Vice Rewind** est une adaptation de Tenet-VI par jon2281. Le guide ci-dessous décrit la version originale de Wilnox23. Pour Vice Rewind, consultez le [guide de cette version](README.md) et les [crédits](CREDITS.md).
+
 # Tenet-VI : remonter le temps dans GTA VI
 
 [English](./README.md) | **Français**
