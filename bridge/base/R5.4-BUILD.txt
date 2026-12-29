@@ -1,0 +1,85 @@
+Vice Air Radio R5.4 · Windows x64 · 27 December 2026
+Modified by jon2281 and contributors. GPL-3.0-or-later. No warranty.
+
+Build from a clean checkout
+---------------------------
+Start in the folder containing this file and the R5.4 patch. Use Git,
+CMake 3.24 or newer, Visual Studio 2022 with x64 C++ tools and the Windows
+SDK, Rust for x86_64-pc-windows-msvc, and the VISE SDK. Include Cargo and
+Rust in PATH. The tested VISE-Offline-Luau-0.1.0-windows-x64 SDK includes
+vise_game.hpp, vise_story.hpp and vise/game_ui.hpp.
+
+The full patch is based on Custom Radio 2.0.0 from kunaiss and contributors.
+The two checkout commands below pin all required upstream inputs.
+
+git -c core.autocrlf=false clone https://github.com/kunaiss/GTA-6-Custom-Radio-Station.git upstream
+git -C upstream checkout --detach 18b6a8bb56175f7543440a0975bce0203790d281
+git -C upstream apply --check ../Custom-Radio-v2.0.0-to-Vice-Air-R5.4.patch.txt
+git -C upstream apply ../Custom-Radio-v2.0.0-to-Vice-Air-R5.4.patch.txt
+
+Apply this patch once. It includes the earlier Vice Air changes.
+Alternatively, after the two checkout commands, copy the contents of
+Source/Radio from the Windows ZIP over upstream and skip both git apply
+commands. In either case the pinned checkout supplies src/custom-default.png,
+src/known_items.inc and any optional upstream media test fixtures.
+
+Build and run the offline checks
+--------------------------------
+In PowerShell, replace <VISE SDK> with the SDK folder containing
+lib/cmake/VISE. Use a fresh build folder. Cargo uses the checked-in lockfile.
+
+cmake -S upstream -B build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=<VISE SDK>"
+cmake --build build --config Release --target vice_checks
+ctest --test-dir build -C Release --output-on-failure
+
+The plugin is build/modules/Release/gta6-custom-radio.asi. Build only
+gta6-custom-radio if you do not need the test executables.
+
+The vice_checks target builds the plugin and seven offline checks. These
+cover loading with the expected VISE ABI, cutscene transitions, the v5 world
+snapshot, the v6 activity and v7 motion channels, the ignition handoff,
+exterior attenuation and the playback queue. The queue test uses a mock
+Windows sound device and a reference implementation of the previous smaller
+queue in tests/reference. The game and Discord can stay closed.
+
+CMake enables VICE_LOCAL_PRESENCE for the plugin and menu integration
+target. The plugin writes the optional signals only to existing companion
+mappings. The companion handles the user's Discord sharing choice.
+
+Identifying the shipped plugin
+------------------------------
+The public ASI is a clean Release build from the supplied source.
+This release adds routing for the two included hosts as well as Fennec.
+The upstream VERSION file records the 2.0.0 base. VISE sees plugin ID
+gta6-custom-radio with version 5.4.0. Keep the ASI filename intact.
+Build paths, compiler versions and timestamps can affect binary hashes.
+
+On an extracted release, Source/offline/Test.ps1 tests the guest mixer
+against the supplied payload using a scratch directory. Source/reconnect/
+Test.ps1 compares the player-prompt fix with the old scheduling behavior.
+Use Visual Studio 2022 Community with the x64 C++ tools and Windows SDK.
+For other editions, set the compiler initialization path in those scripts.
+Build tests/spotify_capture_watch_test.cpp as a separate C++20 console
+test with assertions enabled for playback-level checks.
+
+SHA-256 of gta6-custom-radio.asi
+A10326AE9BF7B64E31D9F066D5DC3D3718BC0CD56377D73780D26DE85206573E
+
+SHA-256 of Custom-Radio-v2.0.0-to-Vice-Air-R5.4.patch.txt
+D946B00678613980363B62BE3D15A04E8BAF23D3F516CDA47B7B1EAFBC43AA68
+
+Credits and notices
+-------------------
+Thanks to mastersword64 for GTA6-FM, kunaiss and the Custom Radio
+contributors, letilav0 for VISE, gcardoso93, MathGus, Switchbladd,
+dazacode, vise-trailer, Palmshift and the other upstream contributors.
+FruityMusic by hadobedo inspired the phone. Developed with OpenAI Codex.
+
+Keep the GPL license, notices and corresponding source with redistributed
+builds. See LICENSE and the component licenses in the source bundle.
+The radio-native UI uses GPL-3.0-or-later. The VISE SDK, ViceHook and
+phone-kit keep their MIT notices. The phone-kit notice is in vice_surface.hpp.
+MinHook and its dependencies retain their license notices. dr_mp3, dr_flac,
+dr_wav and stb_vorbis keep their original public domain or MIT terms.
+The Windows Rust crates windows-sys 0.61.2 and windows-link 0.2.1 share the
+MIT notice in LICENSE-Windows-RS.txt. Game content remains with its owners.
