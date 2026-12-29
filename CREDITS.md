@@ -1,5 +1,7 @@
 # Vice Rewind credits
 
+This branch includes additional preview changes by jon2281, December 29, 2026. [Preview details](README.md)
+
 [Wilnox23](https://github.com/Wilnox23) created [Tenet-VI](https://github.com/Wilnox23/Tenet-VI/tree/v0.8.7). Its rewind engine, entity tracking, poses, sound reversal, visual effects and simulator form the foundation of Vice Rewind. The [source fork](https://github.com/jon2281/Vice-Rewind-Source) preserves the original commit history.
 
 [jon2281](https://github.com/jon2281) modified v0.8.7 for Vice Rewind Preview 5.2 on December 28, 2026. The changes include traffic recovery, dialogue safeguards, controls and the Vice Air timing signal. See [changes](CHANGES.md), [build instructions](BUILD.md) and [GPL v3](LICENSE).
