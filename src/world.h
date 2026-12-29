@@ -90,6 +90,7 @@ bool handlePool(int* used, int* capacity);
 
 int handlesMade();
 void uninstall();
+void clearHistory();
 void rememberMarks(double clock);  // on the ground, as a rewind starts
 int undoMarks(double cursor);      // takes away those that came after; how many
 void watchBurns(double clock);     // what fire blackens (kept apart from the marks): every frame that is recorded

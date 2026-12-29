@@ -2,6 +2,7 @@
 #include "main.h"
 
 #include "explosions.h"
+#include "scene_guard.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -52,5 +53,13 @@ int main() {
     explosions::clock(10.6);
     g_detour(b, 0.1f, 1);
     CHECK(!b[0x1128] && left(b) == 600);
+    vice_scene::paused = true;
+    explosions::clear();
+    g_detour(b, 0.1f, 1);
+    CHECK(left(b) == 500 && explosions::lit(0, marks, 4) == 0);
+    vice_scene::paused = false;
+    explosions::clock(15);
+    g_detour(b, 0.1f, 1);
+    CHECK(left(b) == 400 && explosions::lit(0, marks, 4) == 1);
     puts("explosions: ok");
 }

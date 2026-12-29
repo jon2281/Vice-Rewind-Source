@@ -21,6 +21,7 @@ Settings parse(const std::string& text);
 
 void install(HMODULE module);
 void uninstall();
+void clearTrail();
 void makeCopies();  // a script of its own: makes the copies, never returns
 void begin();  // a rewind starts
 void end();    // and ends: the trail fades by itself

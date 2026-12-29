@@ -1,4 +1,5 @@
 #include "particles.h"
+#include "scene_guard.h"
 
 #include <algorithm>
 #include <atomic>
@@ -232,6 +233,7 @@ void record(uint8_t* cloud) {
     g_points += count;
     const double now = g_now;
     std::lock_guard<std::mutex> lock(g_lock);
+    if (vice_scene::blocked()) return;
     Cloud& c = g_clouds[cloud];
     const uint16_t generation = generationOf(cloud);
     if (c.generation != generation) {
@@ -254,7 +256,8 @@ void record(uint8_t* cloud) {
 void onEffect(uint8_t* effect, float dt, void* a, void* b) {
     bool kill = false, stop = false;
     {
-        std::lock_guard<std::mutex> lock(g_lock);
+        std::unique_lock<std::mutex> lock(g_lock);
+        if (vice_scene::blocked()) { lock.unlock(); return g_effect(effect, dt, a, b); }
         const uint16_t generation = effectGenerationOf(effect);
         if (g_rewinding) {
             dt = 0;
@@ -311,7 +314,13 @@ void onEffect(uint8_t* effect, float dt, void* a, void* b) {
 
 void onDestroy(uint8_t* effect) {
     {
-        std::lock_guard<std::mutex> lock(g_lock);
+        std::unique_lock<std::mutex> lock(g_lock);
+        if (vice_scene::blocked()) {
+            g_held.erase(effect);
+            g_effects.erase(effect);
+            lock.unlock();
+            return g_destroy(effect);
+        }
         if (g_rewinding) return;
         const double now = g_now.load();
         const auto it = g_held.find(effect);
@@ -374,6 +383,7 @@ void onSpawn(uint8_t* cloud, void* effect, float dt, bool paused) {
 }
 
 void onUpdate(uint8_t* cloud, void* effect, void* scratch, float dt) {
+    if (vice_scene::blocked()) return g_update(cloud, effect, scratch, dt);
     if (!g_rewinding) {
         record(cloud);
         return g_update(cloud, effect, scratch, dt);

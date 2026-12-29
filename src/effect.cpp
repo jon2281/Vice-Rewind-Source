@@ -2,6 +2,7 @@
 #include "natives.h"
 
 #include "effect.h"
+#include "scene_guard.h"
 #include "poses.h"
 #include "world.h"
 
@@ -732,6 +733,7 @@ void keepCopies() {
     uint64_t dressed = 0;
     double again = 0;
     for (;; WAIT(250)) {
+        if (vice_scene::blocked()) continue;
         const Ped me = PLAYER::PLAYER_PED_ID();
         const double t = GetTickCount64() / 1000.0;
         if (!g_running && g_set.kind == Kind::Sandevistan && me.valid() && !ENTITY::IS_ENTITY_DEAD(me)) keepCars(me, t);
@@ -741,7 +743,7 @@ void keepCopies() {
         uint64_t look = model;
         const int pieces = std::min(pedWorn(me, worn, 64), 64);
         for (int i = 0; i < pieces; i++) look = look * 1099511628211ull ^ worn[i].item;
-        for (int i = 0; i < kMostCopies && !g_running; i++) {
+        for (int i = 0; i < kMostCopies && !g_running && !vice_scene::blocked(); i++) {
             Copy& c = g_copies[i];
             const bool there = c.ped.valid() && ENTITY::DOES_ENTITY_EXIST(c.ped);
             if (there && (look != dressed || i >= g_set.copies) && c.age < 0) {
@@ -870,6 +872,16 @@ void uninstall() {
 void begin() {
     load();
     g_running = true, g_placed = g_carPlaced = false;
+}
+void clearTrail() {
+    g_running = g_placed = g_carPlaced = false;
+    g_world = 0;
+    g_want = false;
+    g_lens.reset();
+    for (Copy& c : g_copies) { hide(c); c.then = {}; }
+    for (Copy& c : g_cars) { hide(c); c.then = {}; }
+    std::lock_guard<std::mutex> lock(g_sceneLock);
+    g_scene = {};
 }
 void end() {
     g_running = false;

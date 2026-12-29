@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "particles.h"
+#include "scene_guard.h"
 
 static uint8_t* g;  // the fake game image
 template <class T> static T& at(void* b, size_t o) { return *reinterpret_cast<T*>(static_cast<uint8_t*>(b) + o); }
@@ -271,5 +272,14 @@ int main() {
     at<const char*>(sparks, 0x48) = "exp_grd_grenade_spark_mid";
     at<const char*>(rain, 0x40) = "ent_amb_rain";
     CHECK(makeCloud(sparks, 0) == 0 && makeCloud(rain, 0) == 1 && makeCloud(nullptr, 0) == 9);
+    vice_scene::paused = true;
+    particles::clear();
+    frame(c, 0.04f);
+    particles::clock(210);
+    CHECK(particles::stats().kept == 0 && particles::stats().bytes == 0);
+    vice_scene::paused = false;
+    frame(c, 0.04f);
+    particles::clock(211);
+    CHECK(particles::stats().kept > 0);
     puts("particles: ok");
 }

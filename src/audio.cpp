@@ -1,6 +1,7 @@
 #include "main.h"
 
 #include "audio.h"
+#include "scene_guard.h"
 
 #include <intrin.h>
 
@@ -60,6 +61,7 @@ void onCopyChannel(void* ring, float* outBuf, uint32_t byteCount, uint32_t chann
     g_copyChannel(ring, outBuf, byteCount, channel);
     // The game copies sounds on their way INTO its mix with it too: reversed there, or kept with the output, they crackle.
     if (from != kOutputCalls[0] && from != kOutputCalls[1]) return;
+    if (vice_scene::blocked()) return;  // Original output is already in outBuf.
     if (!outBuf || byteCount < 4 || (byteCount & 3u) != 0) return;
     const uint32_t frames = byteCount / 4;
     g_callbacks.fetch_add(1, std::memory_order_relaxed);
@@ -73,7 +75,10 @@ void onCopyChannel(void* ring, float* outBuf, uint32_t byteCount, uint32_t chann
 
     Track& t = g_tracks[stream][channel];
     t.lock.lock();
-    if (!g_rewinding.load(std::memory_order_acquire)) {
+    if (vice_scene::blocked()) { t.lock.unlock(); return; }
+    // Select mode under the same lock as the ring snapshot/commit. A callback
+    // between two channels' transitions cannot write through a pending cut.
+    if (!t.ring.reversing()) {
         if (!t.ring.ready()) t.ring.init(kSampleRate, 1, kRingSeconds);
         t.ring.pushFloat(outBuf, frames);
         if (t.ring.resumeFadeLeft() > 0) t.ring.applyResumeFade(outBuf, frames);
@@ -104,11 +109,13 @@ void RingBuffer::init(uint32_t sampleRate, uint32_t channels, double seconds) {
 void RingBuffer::clear() {
     writePos_ = readPos_ = 0;
     avail_ = rewindAvail_ = 0;
+    worldLimit_ = worldLeft_ = 0;
+    reversing_ = false;
     fadeInDone_ = resumeFade_ = 0;
 }
 
 void RingBuffer::pushFloat(const float* samples, uint32_t frames) {
-    if (!capFrames_ || !channels_ || !frames) return;
+    if (reversing_ || !capFrames_ || !channels_ || !frames) return;
     if (frames >= capFrames_) {
         const uint32_t skip = frames - capFrames_;
         memcpy(data_.data(), samples + static_cast<size_t>(skip) * channels_, static_cast<size_t>(capFrames_) * channels_ * sizeof(float));
@@ -127,22 +134,41 @@ void RingBuffer::pushFloat(const float* samples, uint32_t frames) {
     avail_ = std::min(capFrames_, avail_ + frames);
 }
 
+uint32_t RingBuffer::framesFor(double seconds) const {
+    if (!std::isfinite(seconds) || seconds <= 0.0) return 0;
+    // Streams first seen mid-rewind have no ring yet but still run at 48 kHz.
+    const double frames = seconds * (rate_ ? rate_ : kSampleRate);
+    return frames >= UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(std::llround(frames));
+}
+
 void RingBuffer::startRewind() {
+    reversed_ = {};
+    reversing_ = true;
+    worldLimit_ = worldLeft_ = UINT32_MAX;
     readPos_ = writePos_;
     rewindAvail_ = avail_;
     fadeInDone_ = 0;
     resumeFade_ = 0;
 }
 
+void RingBuffer::startRewind(double historySeconds) {
+    startRewind();
+    worldLimit_ = worldLeft_ = framesFor(historySeconds);
+    // The existing fade-out now ends on the last reachable world frame, even
+    // when the PCM ring still contains older audio.
+    rewindAvail_ = std::min(avail_, worldLimit_);
+}
+
 uint32_t RingBuffer::pullReversedFloat(float* out, uint32_t frames) {
-    if (!capFrames_ || !channels_ || !frames) return 0;
-    uint32_t produced = 0;
-    for (uint32_t f = 0; f < frames; f++) {
+    // Existing per-channel lock already covers these counts. Never log from here.
+    ++reversed_.calls;
+    reversed_.requested += frames;
+    const uint32_t inside = std::min(frames, worldLeft_);
+    worldLeft_ -= inside;
+    reversed_.held += frames - inside;
+    const uint32_t produced = std::min(inside, rewindAvail_);
+    for (uint32_t f = 0; f < produced; f++) {
         float* dst = out + static_cast<size_t>(f) * channels_;
-        if (rewindAvail_ == 0 || readPos_ == 0) {
-            for (uint32_t c = 0; c < channels_; c++) dst[c] = 0.0f;
-            continue;
-        }
         readPos_--;
         rewindAvail_--;
         const uint32_t idx = static_cast<uint32_t>(readPos_ % capFrames_);
@@ -152,15 +178,34 @@ uint32_t RingBuffer::pullReversedFloat(float* out, uint32_t frames) {
         if (rewindAvail_ < kFadeFrames) gain = std::min(gain, static_cast<float>(rewindAvail_) / kFadeFrames);
         fadeInDone_++;
         for (uint32_t c = 0; c < channels_; c++) dst[c] = src[c] * gain;
-        produced++;
     }
+    if (produced < frames) {
+        // Includes new mono output channels with no pre-rewind samples.
+        const size_t width = channels_ ? channels_ : 1;
+        memset(out + produced * width, 0, (frames - produced) * width * sizeof(float));
+    }
+    reversed_.pulled += produced;
     return produced;
 }
 
 void RingBuffer::stopRewind() {
-    // Discard the undone future from the audio timeline too, just like Timeline::cut().
-    writePos_ = readPos_;
-    avail_ = rewindAvail_;
+    commit(static_cast<uint32_t>(reversed_.pulled));
+}
+
+void RingBuffer::stopRewind(double backSeconds) {
+    commit(framesFor(backSeconds));
+}
+
+void RingBuffer::commit(uint32_t frames) {
+    if (!reversing_) return;
+    // writePos_ and avail_ stayed at the press snapshot. Cut the same span as
+    // the world even if the output callback led or lagged the simulation.
+    const uint32_t cut = std::min(frames, std::min(avail_, worldLimit_));
+    writePos_ -= cut;
+    avail_ -= cut;
+    readPos_ = writePos_;
+    rewindAvail_ = worldLeft_ = 0;
+    reversing_ = false;
     resumeFade_ = kFadeFrames;
 }
 
@@ -188,17 +233,21 @@ bool install(HMODULE module) {
                        reinterpret_cast<void**>(&g_copyChannel), kCopyPrologue, 12) > 0;
 }
 
-void startRewind() {
+void startRewind(double historySeconds) {
     if (!g_copyChannel) return;
-    eachTrack([](RingBuffer& r) { r.startRewind(); });
+    eachTrack([historySeconds](RingBuffer& r) { r.startRewind(historySeconds); });
     g_rewinding.store(true, std::memory_order_release);
 }
 
-void stopRewind() {
-    if (!g_copyChannel) return;
+ReverseTally stopRewind(double backSeconds) {
+    ReverseTally total{};
+    if (!g_copyChannel) return total;
     const bool was = g_rewinding.exchange(false, std::memory_order_acq_rel);
-    if (!was) return;
-    eachTrack([](RingBuffer& r) { r.stopRewind(); });
+    if (was) eachTrack([&total, backSeconds](RingBuffer& r) {
+        total.add(r.reversed());
+        r.stopRewind(backSeconds);
+    });
+    return total;
 }
 
 void clear() {

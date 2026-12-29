@@ -2,6 +2,7 @@
 #include "natives.h"
 
 #include "world.h"
+#include "scene_guard.h"
 
 #include <algorithm>
 #include <atomic>
@@ -88,11 +89,12 @@ static int extractBulletSegs(uint8_t* b, BulletSeg* out, int cap) {
 }
 
 static void onBulletDtor(uint8_t* b) {
+    if (vice_scene::blocked()) return g_bulletDtor(b);
     BulletSeg tmp[16];
     const int n = extractBulletSegs(b, tmp, 16);
     if (n > 0) {
         std::lock_guard<std::mutex> lock(g_bulletLock);
-        if (g_capturedBullets.size() < 256)
+        if (!vice_scene::blocked() && g_capturedBullets.size() < 256)
             g_capturedBullets.insert(g_capturedBullets.end(), tmp, tmp + n);
     }
     g_bulletDtor(b);
@@ -389,9 +391,13 @@ static bool attached(uint8_t* game, uint8_t* item, uint8_t** on, Mount* mount) {
     }
 }
 
+// Scene time doesn't advance the script clock. Drop these samples explicitly,
+// otherwise the first post-scene positions look like a sudden collision.
+static double lastObjectScan = -1;
+static std::vector<Place> objectPositions;
 int movedObjects(const Vector3& here, float radius, double clock, Moved* out, int cap) {
-    static double looked = -1;
-    static std::vector<Place> last;
+    auto& looked = lastObjectScan;
+    auto& last = objectPositions;
     size_t size = 0;
     Pool pool{};
     if (getGameVersion() != 1794606036) return 0;
@@ -862,10 +868,19 @@ static void eachBurn(F f) {
     }
 }
 
+static bool burnsKnown = false;
+void clearHistory() {
+    lastObjectScan = -1;
+    objectPositions.clear();
+    g_marks.clear();
+    for (auto& burn : g_burns) burn = {};
+    burnsKnown = false;
+    std::lock_guard<std::mutex> lock(g_bulletLock);
+    g_capturedBullets.clear();
+}
 void watchBurns(double clock) {
-    static bool known = false;  // those there before the first look are older than anything
-    eachBurn([&](uint8_t*, Burn& b, uint16_t made) { seeBurn(b, made, known ? clock : -1); });
-    known = true;
+    eachBurn([&](uint8_t*, Burn& b, uint16_t made) { seeBurn(b, made, burnsKnown ? clock : -1); });
+    burnsKnown = true;
 }
 
 int undoBurns(double cursor, const std::vector<Vector3>* around, float radius) {

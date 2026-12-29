@@ -1,5 +1,5 @@
-// Rewinds game stats (including Criminal Profile / Psychopath / Professional / Hardened / Irredeemable progression,
-// kill counters, Relationship value and Police Heat) when rewinding past the last 15 seconds.
+// Generic stat journal, named relationship and heat fields, and a read-only
+// comparison of score snapshots. This does not establish Criminal Profile rollback.
 #pragma once
 #include <windows.h>
 
@@ -15,8 +15,10 @@ bool install(HMODULE module);
 void clock(double now);
 void recordWorld(double now);
 void clear();
-// Undoes all stat writes, progression-table mutations, relationship shifts and newly gained police heat after CURSOR.
-// Returns total number of stat/progression changes reversed.
+// Count generic inverse operations and named-field changes confirmed by readback.
+// Score samples are observational only. They are never written or counted.
 int rewindTo(double cursor);
+// Script thread. Latest result only, without values or identifiers.
+const char* report();
 
 }  // namespace stats

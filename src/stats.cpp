@@ -1,10 +1,12 @@
 #include "main.h"
 
 #include "stats.h"
+#include "scene_guard.h"
 #include "timeline.h"
 
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 #include <mutex>
@@ -31,10 +33,10 @@ struct Entry {
     uint64_t flags = 1;
 };
 
-// Snapshot of the progression object's behavior-score tables (0xA94B7A8 -> +0x140 -> +0x30 / +0x40 / +0x50)
-// plus relationship.value and police.heat_tier via ViceHook gameFieldGet/Set.
+// Keep copies only. The same key may be present in separate tables.
 struct ScoreSlot {
-    int32_t* addr = nullptr;
+    unsigned table = 0;
+    uint32_t key = 0;
     int32_t val = 0;
 };
 struct WorldSnap {
@@ -60,6 +62,54 @@ std::deque<Entry> g_log;
 std::deque<WorldSnap> g_world;
 std::atomic<double> g_now{0};
 std::atomic<bool> g_replaying{false};
+char g_result[160]{};
+
+void summarize(const char* scores="missing",const char* relationship="missing",const char* heat="missing") {
+    std::snprintf(g_result,sizeof(g_result),
+        "score samples %s (read only), relationship %s, heat %s",scores,relationship,heat);
+}
+
+// Conservative write policy. Reject unknown units instead of clamping them.
+enum class Field { relationship, heat };
+const char* fieldName(Field f) { return f==Field::relationship ? "relationship.value" : "police.heat_tier"; }
+bool readField(Field f,double& v) {
+    if (!gameFieldGet(Entity{},fieldName(f),&v) || !std::isfinite(v) || v<0) return false;
+    return f==Field::relationship ? v<=100.0 : v<=6.0 && std::trunc(v)==v;
+}
+const char* restoreField(Field f,bool known,double target,int& undone) {
+    double current=0;
+    if (!known || !readField(f,current)) return "missing";
+    const double delta=std::fabs(current-target);
+    if (delta<=1e-5) return "unchanged";
+    // Keep the old relationship deadband and only clear newly acquired heat.
+    if ((f==Field::relationship && delta<=0.5) || (f==Field::heat && target!=0.0)) return "different";
+    if (!gameFieldSet(Entity{},fieldName(f),target)) return "different";
+    if (!readField(f,current)) return "missing";
+    if (std::fabs(current-target)>1e-5) return "different";
+    ++undone;
+    return "confirmed";
+}
+
+// No new reads on release. Compare the last two relevant recorded instants.
+// Missing, duplicate, invalid or changed identity sets cannot support a claim.
+constexpr int kScoreCapacity=64;
+const char* compareScores(const std::vector<ScoreSlot>& then,const std::vector<ScoreSlot>& before) {
+    if (then.empty() || then.size()!=before.size() || then.size()>=kScoreCapacity) return "missing";
+    bool used[kScoreCapacity]{};
+    bool different=false;
+    for (const auto& slot : then) {
+        if (slot.table>=3 || !slot.key || slot.key==UINT32_MAX) return "missing";
+        bool found=false;
+        for (size_t i=0;i<before.size();++i) {
+            if (before[i].table!=slot.table || before[i].key!=slot.key) continue;
+            if (found || used[i]) return "missing";
+            found=used[i]=true;
+            different |= slot.val!=before[i].val;
+        }
+        if (!found) return "missing";
+    }
+    return different?"different":"unchanged";
+}
 
 bool readOldInt(const StatId* id, int32_t* out) {
     if (!g_game || !g_hasGetInt || !id) return false;
@@ -83,6 +133,8 @@ bool readOldFloat(const StatId* id, float* out) {
 
 void pushEntry(const Entry& e) {
     std::lock_guard<std::mutex> lock(g_lock);
+    if (vice_scene::blocked() || !std::isfinite(e.t) || e.t<0 ||
+        !(e.id.a || e.id.b || e.id.c) || (e.op==Op::IncInt && e.iVal==INT32_MIN)) return;
     g_log.push_back(e);
     const double cutoff = e.t - kHistorySeconds - 1.0;
     while (g_log.size() > 4096 || (!g_log.empty() && g_log.front().t < cutoff)) g_log.pop_front();
@@ -127,16 +179,22 @@ int readProgressionScoresGuarded(uint8_t* game, ScoreSlot* out, int cap) {
         uint8_t* sub = *reinterpret_cast<uint8_t**>(obj + 0x140);
         if (!sub) return 0;
         int n = 0;
+        unsigned table=0;
         for (size_t off : {size_t(0x28), size_t(0x38), size_t(0x48)}) {
+            const unsigned ordinal=table++;
             const uint32_t groups = *reinterpret_cast<uint32_t*>(sub + off);
             uint8_t* base = *reinterpret_cast<uint8_t**>(sub + off + 8);
-            if (!base || groups == 0 || groups > 16) continue;
+            if (groups==0) continue;
+            if (!base || groups>16) return 0;
             for (uint32_t g = 0; g < groups && n < cap; g++) {
                 uint8_t* grp = base + static_cast<size_t>(g) * 0x90;
                 for (int i = 0; i < 16 && n < cap; i++) {
                     if (grp[i] == 0x80) continue;
-                    int32_t* valPtr = reinterpret_cast<int32_t*>(grp + 0x10 + i * 8 + 4);
-                    out[n++] = {valPtr, *valPtr};
+                    if (grp[i] & 0x80) return 0; // Unknown control marker.
+                    struct Pair { uint32_t key; int32_t value; } pair;
+                    static_assert(sizeof(Pair)==8);
+                    std::memcpy(&pair,grp + 0x10 + i * 8,sizeof(pair));
+                    out[n++] = {ordinal,pair.key,pair.value};
                 }
             }
         }
@@ -146,17 +204,16 @@ int readProgressionScoresGuarded(uint8_t* game, ScoreSlot* out, int cap) {
     }
 }
 
-bool writeScoreGuarded(int32_t* addr, int32_t val) {
-    __try {
-        if (*addr == val) return false;
-        *addr = val;
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;
-    }
-}
-
 }  // namespace
+
+const char* report(){return g_result[0]?g_result:"no stat comparison";}
+
+#ifdef VICEHOOK_BUILDING
+// Offline fixture injects copied values only, never a live table or address.
+void testScore(unsigned table,uint32_t key,int32_t score) {
+    if (!g_world.empty()) g_world.back().scores.push_back({table,key,score});
+}
+#endif
 
 bool install(HMODULE module) {
     size_t size = 0;
@@ -173,16 +230,16 @@ bool install(HMODULE module) {
 void clock(double now) { g_now.store(now, std::memory_order_relaxed); }
 
 void recordWorld(double now) {
+    if (vice_scene::blocked() || !std::isfinite(now) || now<0) return;
     if (!g_world.empty() && now - g_world.back().t < 0.25) return;
     WorldSnap snap;
     snap.t = now;
-    double v = 0;
-    if (gameFieldGet(Entity{}, "relationship.value", &v)) snap.hasRel = true, snap.relValue = v;
-    if (gameFieldGet(Entity{}, "police.heat_tier", &v)) snap.hasHeat = true, snap.heatTier = v;
+    snap.hasRel=readField(Field::relationship,snap.relValue);
+    snap.hasHeat=readField(Field::heat,snap.heatTier);
     if (g_game) {
-        ScoreSlot buf[64];
-        const int n = readProgressionScoresGuarded(g_game, buf, 64);
-        if (n > 0) snap.scores.assign(buf, buf + n);
+        ScoreSlot buf[kScoreCapacity];
+        const int n = readProgressionScoresGuarded(g_game,buf,kScoreCapacity);
+        if (n>0 && n<kScoreCapacity) snap.scores.assign(buf,buf+n);
     }
     g_world.push_back(std::move(snap));
     while (!g_world.empty() && g_world.front().t < now - kHistorySeconds - 1.0) g_world.pop_front();
@@ -192,9 +249,14 @@ void clear() {
     std::lock_guard<std::mutex> lock(g_lock);
     g_log.clear();
     g_world.clear();
+    g_result[0]=0;
 }
 
 int rewindTo(double cursor) {
+    summarize();
+    const double start=g_now.load(std::memory_order_relaxed);
+    if (vice_scene::blocked() || !std::isfinite(cursor) || cursor<0 ||
+        !std::isfinite(start) || start<cursor || start-cursor>kHistorySeconds+0.5) return 0;
     int undone = 0;
     std::vector<Entry> toUndo;
     {
@@ -224,19 +286,18 @@ int rewindTo(double cursor) {
     }
     g_replaying.store(false, std::memory_order_release);
 
-    while (g_world.size() > 1 && g_world.back().t > cursor) g_world.pop_back();
-    if (!g_world.empty()) {
-        const WorldSnap& then = g_world.back();
-        double cur = 0;
-        if (then.hasRel && gameFieldGet(Entity{}, "relationship.value", &cur) && std::fabs(cur - then.relValue) > 0.5) {
-            if (gameFieldSet(Entity{}, "relationship.value", then.relValue)) undone++;
-        }
-        if (then.hasHeat && then.heatTier < 0.5 && gameFieldGet(Entity{}, "police.heat_tier", &cur) && cur >= 0.5) {
-            if (gameFieldSet(Entity{}, "police.heat_tier", 0.0)) undone++;
-        }
-        for (const ScoreSlot& s : then.scores)
-            if (s.addr && writeScoreGuarded(s.addr, s.val)) undone++;
+    const auto& history=g_world;
+    auto target=history.rbegin();
+    while (target!=history.rend() && target->t>cursor) ++target;
+    if (target!=history.rend() && cursor-target->t<=0.5) {
+        const auto& before=history.back();
+        const char* scores=before.t>cursor && before.t<=start && start-before.t<=0.5
+            ? compareScores(target->scores,before.scores) : "missing";
+        const char* rel=restoreField(Field::relationship,target->hasRel,target->relValue,undone);
+        const char* heat=restoreField(Field::heat,target->hasHeat,target->heatTier,undone);
+        summarize(scores,rel,heat);
     }
+    while (!g_world.empty() && g_world.back().t>cursor) g_world.pop_back();
     return undone;
 }
 

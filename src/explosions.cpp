@@ -1,6 +1,7 @@
 #include "main.h"
 
 #include "explosions.h"
+#include "scene_guard.h"
 
 #include <algorithm>
 #include <atomic>
@@ -84,7 +85,8 @@ bool onFireCheck(void* mgr, uint8_t* entity) {
 
 void onUpdate(uint8_t* explosion, float dt, uint32_t index) {
     {
-        std::lock_guard<std::mutex> lock(g_lock);
+        std::unique_lock<std::mutex> lock(g_lock);
+        if (vice_scene::blocked()) { lock.unlock(); return g_update(explosion, dt, index); }
         const auto [it, added] = g_known.try_emplace(explosion);
         Known& k = it->second;
         bool isNew = false;
@@ -122,6 +124,13 @@ bool install(HMODULE module) {
     }
     return hookInstall(module, g_game + kUpdate, reinterpret_cast<void*>(&onUpdate), reinterpret_cast<void**>(&g_update),
                        "\x41\x57\x41\x56\x41\x54\x56\x57\x55\x53\x48\x83", 12) > 0;
+}
+
+void clear() {
+    std::lock_guard<std::mutex> lock(g_lock);
+    g_known.clear();
+    g_births.clear();
+    g_rewinding = false;
 }
 
 void clock(double now) {

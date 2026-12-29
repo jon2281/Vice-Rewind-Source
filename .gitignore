@@ -1,29 +1,13 @@
-# Build outputs
-build/
-out/
+/build/
+/out/
 .vs/
-*.user
-*.suo
-*.sln
-*.vcxproj*
-
-# Compiled binaries and debug symbols outside SDK/
-*.asi
-*.dll
-*.exe
+__pycache__/
 *.obj
 *.pdb
-*.ilk
-*.exp
-
-# Runtime logs, screenshots, and local test files
+*.asi
+*.exe
+*.dll
 *.log
-shot-*.png
-RewindLab.txt
-RewindLab-look.txt
+*.user
+Rewind-settings.ini
 Rewind-effet.txt
-Rewind-trace.txt
-
-# OS / editor noise
-.DS_Store
-Thumbs.db
