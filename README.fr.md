@@ -82,7 +82,7 @@ cmake --build build --config Release -- -m
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Ou `./b.sh` dans Git Bash, qui fait les trois. Le résultat est `build/Release/Rewind.asi`. Sur GitHub, **Actions > Build > Run workflow** prépare un zip prêt à installer. Le rôle de chaque fichier est décrit dans le [README anglais](./README.md#build-it-yourself).
+Ou `./b.sh` dans Git Bash, qui fait les trois. Le résultat est `build/Release/Rewind.asi`. Sur GitHub, **Actions > Build > Run workflow** prépare un zip prêt à installer. Le rôle de chaque fichier est décrit dans le [README anglais](https://github.com/Wilnox23/Tenet-VI/blob/v0.8.7/README.md#build-it-yourself).
 
 ## Licence et crédits
 
