@@ -8,6 +8,14 @@ Hold the two shoulders together on a native DualSense, use Xbox LB + RB or hold 
 
 ![Drive, rewind and release](docs/rewind-drive.svg)
 
+## Next private test · Last Chance
+
+**Version 5.3 requires a button press.** [Faster hold](OPTIONS.md) shortens the wait during a low-health warning. You still start the rewind yourself.
+
+We’re testing an optional **Auto rewind** setting for free roam. Pick **Off** (the default), **1%**, **2%** or **3%** under **Pause → Rewind Settings**. If a hit leaves you alive at or below your chosen limit, Last Chance will look for a healthier moment about three seconds back, or up to five seconds back if needed.
+
+We’ll check that it stays out of missions, menus and cutscenes, that it won’t loop after a hit and that manual controls still work. A hit that goes straight to zero can get through. Last Chance cannot undo a completed death.
+
 ## What we checked
 
 - **In game** · One 15-second hold and three shorter holds worked on DualSense. L1 alone still opened the item wheel. YouTube Music confirmed four same-song seeks. Two new Nina recordings played clearly.
