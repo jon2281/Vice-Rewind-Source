@@ -10,7 +10,9 @@
   <a href="https://github.com/jon2281/Vice-Rewind/releases/download/v5.2-preview/Vice-Rewind-5.2-Preview-Windows-x64.zip"><strong>Download Vice Rewind 5.2 Preview · Windows x64</strong></a>
   &nbsp; <img align="absmiddle" alt="Windows ZIP downloads" src="https://raw.githubusercontent.com/jon2281/Vice-Rewind/download-counts/windows.svg">
 </p>
-<p align="center"><a href="#install">Install</a> · <a href="#music-and-dj-nina">Music and DJ Nina</a> · <a href="NEXT.md">What we’re testing</a> · <a href="NEXT.md#roadmap">Roadmap</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.2-preview">Release notes and checksum</a></p>
+<p align="center"><a href="#install">Install</a> · <a href="#music-and-dj-nina">Music and DJ Nina</a> · <a href="NEXT.md">5.3 Preview</a> · <a href="NEXT.md#roadmap">Roadmap</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.2-preview">Release notes and checksum</a></p>
+
+[**Try 5.3 Preview**](https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3-preview) · Native PS5 input, backtick on keyboard and updated music recovery. [Setup and known issues](https://github.com/jon2281/Vice-Rewind-Source/blob/main/NEXT.md)
 
 **Offline Story Mode only.** Use one rewind plug-in at a time. Vice Rewind replaces Tenet-VI in this profile.
 
@@ -20,7 +22,7 @@
 
 Tested with **Vodka Continued 1.1.2** and VISE on Windows x64. You need a working, compatible setup with the [ViceHook](https://github.com/0x000NULL/vicehook/releases) APIs. Upstream targets game build 1.0.2.1 and ViceHook 0.31.0 or newer. The game and loader are separate.
 
-**Using the radio add-on?** The 5.2 package uses VISE 1.1.0 for separate pause menu entries. See [test notes for newer VISE versions](NEXT.md).
+**Using the radio add-on?** The 5.2 package uses VISE 1.1.0 for separate pause menu entries. See [newer VISE support](NEXT.md).
 
 Back up your saves, close the game and launcher, then extract the ZIP. Use a separate profile for this preview.
 
@@ -54,11 +56,11 @@ Three Spotify rewinds reached their requested positions during 5.2 testing. A ra
 
 [Changes from Tenet-VI](CHANGES.md) · [Build and test](BUILD.md) · [Radio add-on source](bridge/README.md) · [Credits](CREDITS.md) · [GPL v3](LICENSE) · [Report an issue](https://github.com/jon2281/Vice-Rewind/issues/new)
 
-## What’s next
+## 5.3 Preview
 
 [See the traffic changes and music recovery checks](NEXT.md) · [Roadmap](NEXT.md#roadmap)
 
-Use **Page Down** with the public 5.2 Preview. The backtick key is in testing.
+Hold **Page Down** with 5.2. The [5.3 Preview](https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3-preview) uses the **backtick** key. Pair 5.3 with Vice Air R5.5 for music recovery.
 
 <a name="working-with-this-fork"></a>
 
@@ -68,7 +70,7 @@ Use **Page Down** with the public 5.2 Preview. The backtick key is in testing.
 
 This branch contains [Preview 5.2](https://github.com/jon2281/Vice-Rewind/releases/tag/v5.2-preview) and preserves Wilnox23’s Tenet-VI history. See the [build guide](BUILD.md) for Vice Rewind. The [French guide](README.fr.md) and original changelogs describe Tenet-VI.
 
-The [5.3.7 source preview](https://github.com/jon2281/Vice-Rewind-Source/tree/preview/rewind-5.3.7) includes newer changes for testing. We also [offered the rewind limit prompt to Tenet-VI](https://github.com/Wilnox23/Tenet-VI/pull/2). For the Windows package, use the 5.2 Preview download above.
+The [5.3 release source](https://github.com/jon2281/Vice-Rewind-Source/tree/preview/rewind-5.3) matches the new prerelease. The [5.3.7 source preview](https://github.com/jon2281/Vice-Rewind-Source/tree/preview/rewind-5.3.7) is an earlier development snapshot. We also [offered the rewind limit prompt to Tenet-VI](https://github.com/Wilnox23/Tenet-VI/pull/2). For the Windows package, use the 5.2 Preview download above.
 
 </details>
 
