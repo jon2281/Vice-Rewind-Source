@@ -266,6 +266,94 @@ typedef struct vise_gameui_phone_message_v1 {
     uint32_t state; /* raw saved state */
 } vise_gameui_phone_message_v1;
 
+/* Callable Contacts rows. choice text is 1..63 bytes. NULL opts arms a call
+ * with no subtitle, icon, or choices. */
+#define VISE_GAMEUI_PHONE_CONTACT_MAX_CHOICES 8u
+
+typedef enum vise_gameui_phone_contact_event_kind {
+    VISE_GAMEUI_PHONE_CONTACT_EVENT_NONE = 0,
+    VISE_GAMEUI_PHONE_CONTACT_EVENT_SELECT = 1,
+    VISE_GAMEUI_PHONE_CONTACT_EVENT_CALL = 2,
+    VISE_GAMEUI_PHONE_CONTACT_EVENT_CHOICE = 3
+} vise_gameui_phone_contact_event_kind_t;
+
+typedef struct vise_gameui_phone_contact_opts_v1 {
+    uint32_t size;             /* sizeof(vise_gameui_phone_contact_opts_v1) */
+    const char* subtitle;      /* NULL or empty is fine */
+    uint64_t icon_key;         /* 0 keeps the stock portrait */
+    const char* const* choices;
+    uint32_t choice_count;     /* 0..VISE_GAMEUI_PHONE_CONTACT_MAX_CHOICES */
+    int32_t arm_call;          /* 0 skips UiCallScreen; any other value arms ringing */
+} vise_gameui_phone_contact_opts_v1;
+
+typedef struct vise_gameui_phone_contact_event_v1 {
+    uint32_t size;             /* caller may pass 0 or sizeof */
+    uint32_t kind;             /* vise_gameui_phone_contact_event_kind_t */
+    uint32_t contact_id;
+    int32_t choice;            /* -1, or a 0-based choice index */
+    uint32_t call_id;          /* armed UiCallScreen id, or 0 */
+} vise_gameui_phone_contact_event_v1;
+
+/* Read-only snapshot of prompt hashes recently observed on the title's
+ * prompt manager (see prompt_stack_snapshot). */
+typedef struct vise_gameui_prompt_stack_v1 {
+    uint32_t size;        /* Must be sizeof(vise_gameui_prompt_stack_v1) */
+    uint32_t count;       /* Unique hashes valid in hashes[0..count) (0..16) */
+    uint32_t truncated;   /* Non-zero if more than 16 unique hashes were seen */
+    uint32_t reserved;
+    uint32_t hashes[16];
+} vise_gameui_prompt_stack_v1;
+
+/* Row kinds for native Settings Pages (settings_page_row_add). */
+enum {
+    VISE_SETTINGS_ROW_BOOL = 0,
+    VISE_SETTINGS_ROW_INT = 1,
+    VISE_SETTINGS_ROW_FLOAT = 2,
+    VISE_SETTINGS_ROW_LIST = 3,
+    VISE_SETTINGS_ROW_ACTION = 4,
+};
+
+/* Descriptor for a single row inside a native Settings Page section. */
+typedef struct vise_gameui_settings_row_desc_v1 {
+    uint32_t size;              /* Must be sizeof(vise_gameui_settings_row_desc_v1) */
+    uint32_t kind;              /* VISE_SETTINGS_ROW_* */
+    const char* label;          /* Required UTF-8 label (1..255 bytes) */
+    const char* help;           /* Optional UTF-8 description shown at the bottom */
+    int32_t int_value;          /* Initial value (BOOL: 0/1, INT: value, LIST: 0..option_count-1) */
+    int32_t int_min;            /* INT: minimum value */
+    int32_t int_max;            /* INT: maximum value */
+    int32_t int_step;           /* INT: step (>= 1; <= 0 defaults to 1) */
+    int32_t int_default;        /* Default value for Restore Default / Restore All */
+    float float_value;          /* FLOAT: initial value */
+    float float_min;            /* FLOAT: minimum value */
+    float float_max;            /* FLOAT: maximum value */
+    float float_step;           /* FLOAT: step (> 0; <= 0 defaults to 0.1f) */
+    float float_default;        /* FLOAT: default value for Restore Default / Restore All */
+    const char* const* options; /* LIST: array of option labels (option_count entries) */
+    uint32_t option_count;      /* LIST: number of options (1..128) */
+    uint32_t flags;             /* Reserved, must be 0 */
+} vise_gameui_settings_row_desc_v1;
+
+/* One borrowed RGBA8 image the software raster may sample. `id` matches an
+ * image command. Pixels stay valid only for the call. */
+typedef struct vise_gameui_raster_image_v1 {
+    uint16_t id;
+    uint32_t width;
+    uint32_t height;
+    const uint8_t* rgba;
+} vise_gameui_raster_image_v1;
+
+/* Script-sprite counters. Calls that bypass NativeRegistry are not counted. */
+typedef struct vise_gameui_sprite_budget_v1 {
+    uint32_t size;     /* sizeof(vise_gameui_sprite_budget_v1) */
+    uint32_t frame;    /* MISC::GET_FRAME_COUNT, 0 if unknown */
+    uint32_t current;  /* script sprites invoked this frame */
+    uint32_t peak;     /* max current since process start */
+    uint32_t cap;      /* 400 */
+    uint32_t warn_at;  /* 360 */
+    uint32_t other;    /* the two non-script sprite hashes this frame */
+} vise_gameui_sprite_budget_v1;
+
 typedef struct vise_gameui_api_v1 {
     /* sizeof(vise_gameui_api_v1) and VISE_GAMEUI_API_VERSION. */
     uint32_t size;
@@ -342,9 +430,12 @@ typedef struct vise_gameui_api_v1 {
     vise_status_t (VISE_CALL* group_close)(void* ctx, uint32_t id);
 
     /* An alert-based page: heading and body are literal UTF-8, buttons are
-     * 1..5 labels (A, B, X, Y, fifth). `priority` is 0..255 and `background`
-     * 0..6 (0 = no art). Returns the title's alert handle. page_poll() returns
-     * 1..5 for an A/B/X/Y/fifth press, or 0 when none. */
+     * 0..5 labels (A, B, X, Y, fifth; `buttons` may be NULL when
+     * `button_count == 0` for a buttonless status or backdrop alert).
+     * `priority` is 0..255 and `background` 0..6 (0 = no art). Returns the
+     * title's alert handle. page_poll() returns 1..5 for an A/B/X/Y/fifth
+     * press, or 0 when none, and is safe to call from any thread (including
+     * render/UI threads without title TLS). */
     vise_status_t (VISE_CALL* page_show)(
         void* ctx,
         const char* heading,
@@ -364,8 +455,9 @@ typedef struct vise_gameui_api_v1 {
 
     /* Home-grid apps require a nonzero icon key. app_add allocates a synthetic
      * id and inserts the tile during the title's grid fill (up to 32 custom
-     * apps; when more custom apps are registered than fit in the home grid's
-     * free slots, VISE automatically pages them with a "Next Page (2/N)" tile).
+     * apps; the custom apps that don't fit in the home grid's free slots go on
+     * more home pages, turned with Down on the grid's bottom row and Up on
+     * its top row).
      * When the home is closed, it returns VISE_ERR_UNAVAILABLE with the queued
      * id in out_id. wallpaper_set keeps the key and re-applies it at each phone
      * open. A call before the home object exists still returns VISE_OK once the
@@ -497,7 +589,8 @@ typedef struct vise_gameui_api_v1 {
      * when it unloads. NOT_FOUND: no set by that key; INVALID_ARG: a zero
      * key, or one of VISE's own pictures; OUT_OF_MEMORY: no hold is free, or
      * the game has no room for another single picture (nothing is held);
-     * NOT_SUPPORTED: the dictionary loader did not match this build;
+     * NOT_SUPPORTED: the loader did not match this build (also for a key that
+     * is no dictionary when only the single pictures' part did not);
      * UNAVAILABLE: off the game thread, or VISE is unloading; INTERNAL: a game
      * call failed, texture sets are off until the game restarts. */
     vise_status_t (VISE_CALL* texture_set_request)(void* ctx, uint64_t set_key, int32_t* out_loaded);
@@ -605,9 +698,11 @@ typedef struct vise_gameui_api_v1 {
      * back too. NOT_FOUND for a label not watched, NOT_SUPPORTED when the
      * bytes are no bools (a repeat request keeps the rows already forced),
      * INTERNAL when a write or notify failed, UNAVAILABLE off the game's
-     * script thread. */
+     * script thread. on = 2: the first row only, the section's field reads 0
+     * (its header hidden); a repeat request may switch between 1 and 2. */
     vise_status_t (VISE_CALL* phone_label_rows)(void* ctx, uint32_t hash, int32_t on);
-    /* Replace the buttons while retaining the caller's page handle. */
+    /* Replace the buttons (0..5; `buttons` may be NULL when `button_count == 0`
+     * to clear all buttons) while retaining the caller's page handle. */
     vise_status_t (VISE_CALL* page_update_buttons)(
         void* ctx, uint64_t handle, const char* heading, const char* body,
         const char* const* buttons, uint32_t button_count);
@@ -745,7 +840,7 @@ typedef struct vise_gameui_api_v1 {
      * words it serves. The first set of a hash claims a slot for the session
      * on the script thread (UNAVAILABLE elsewhere); later sets work on any
      * thread and keep the words before intact until the set after, for title
-     * threads still reading them. At most 512 hashes per session
+     * threads still reading them. At most 4096 hashes per session
      * (OUT_OF_MEMORY past that). INVALID_ARG: hash 0, a hash the title has a
      * text under, or one of VISE's own. text_clear() stops serving a hash;
      * a later text_set() serves it again in the same slot. */
@@ -768,7 +863,10 @@ typedef struct vise_gameui_api_v1 {
      * chars). Claiming while the phone home is closed returns
      * VISE_ERR_UNAVAILABLE. Releasing with a non-zero token that does not match
      * the active overlay returns VISE_ERR_NOT_FOUND; token 0 releases any active
-     * overlay, and releasing while already idle returns VISE_OK. Active overlay
+     * overlay, and releasing while already idle returns VISE_OK; after a launch,
+     * such a release under the id of the app that launch opened lets the home's
+     * pages turn again (an app that shows no screen of its own says it is done
+     * this way). Active overlay
      * state is automatically cleared (and home_change_generation incremented) on
      * phone unregister/close, new home registration, home-grid clear/fill, and
      * core restart. */
@@ -776,6 +874,253 @@ typedef struct vise_gameui_api_v1 {
         void* ctx, vise_gameui_phone_state_v1* out_state);
     vise_status_t (VISE_CALL* phone_overlay_set)(
         void* ctx, uint32_t token, int32_t active, const char* label);
+
+    /* Callable rows in the phone Contacts app (main list and All Contacts).
+     * Check size before use. id 0 registers; a nonzero id updates that row.
+     * Selection and Call on one of these rows are consumed before the stock
+     * Contacts controller reads its own id array. contact_poll writes one
+     * event (kind NONE when the queue is empty). contact_choose queues a
+     * 0-based choice and does not touch the controller. contact_clear drops
+     * every callable row in the process (host/tests). A script's own clear
+     * removes only the ids it registered. */
+    vise_status_t (VISE_CALL* phone_contact_callable_add)(
+        void* ctx,
+        uint32_t id,
+        const char* name,
+        const vise_gameui_phone_contact_opts_v1* opts,
+        uint32_t* out_id);
+    vise_status_t (VISE_CALL* phone_contact_callable_remove)(void* ctx, uint32_t id);
+    vise_status_t (VISE_CALL* phone_contact_callable_clear)(void* ctx);
+    vise_status_t (VISE_CALL* phone_contact_callable_poll)(
+        void* ctx,
+        uint32_t id,
+        vise_gameui_phone_contact_event_v1* out_event);
+    vise_status_t (VISE_CALL* phone_contact_callable_choose)(
+        void* ctx, uint32_t id, int32_t index);
+    /* Prompt on a caller-selected action. Appended for binary compatibility. */
+    vise_status_t (VISE_CALL* prompt_show_for)(
+        void* ctx, const char* text, uint32_t control_action, uint32_t* out_id);
+    vise_status_t (VISE_CALL* prompt_shown)(void* ctx, uint32_t id, int32_t* out_shown);
+    uint64_t (VISE_CALL* picture_key)(void* ctx, const char* name);
+    /* Resolve a picture backed by a decoded source file in this pipeline.
+     * NOT_SUPPORTED for pictures without an accessible CPU source. */
+    vise_status_t (VISE_CALL* picture_source)(void* ctx, uint64_t key, char* out, uint32_t cap);
+
+    /* Check size before use. text_override() is text_set() for a hash the
+     * title has a text under as well: the caller's words are served in place
+     * of the title's until text_clear(), which puts the title's back. A
+     * screen reads its words when it builds, so set them before it opens.
+     * Same limits and slots as text_set(); INVALID_ARG for hash 0 or one of
+     * VISE's own. */
+    vise_status_t (VISE_CALL* text_override)(void* ctx, uint32_t hash, const char* text);
+
+    /* Check size before use. phone_select_watch(hash, on) takes the phone's
+     * Select (accept) events whose parameter is hash, on the phone channel
+     * 0xC44A10D7, from the phone's script: a stock screen's row that sends
+     * that parameter (Settings sends joaat of its row name, for example
+     * "WALLPAPER") then does nothing in the game, and each press is counted.
+     * Watches are held: each on needs one off (NOT_FOUND when not held). At
+     * most 16 hashes (OUT_OF_MEMORY). phone_select_poll(hash, out_count) gives
+     * the presses since the last poll and resets them (NOT_FOUND when the
+     * hash is not watched). NOT_SUPPORTED when the phone's event reader was
+     * not found in this build. Take a row only while a screen of yours is up:
+     * a watch is game-wide. */
+    vise_status_t (VISE_CALL* phone_select_watch)(void* ctx, uint32_t hash, int32_t on);
+    vise_status_t (VISE_CALL* phone_select_poll)(void* ctx, uint32_t hash, uint32_t* out_count);
+
+    /* Check size before use. prompt_stack_snapshot() fills a read-only snapshot
+     * of unique prompt hashes observed on the title's prompt manager within the
+     * last `window_ms` milliseconds (window_ms 0 defaults to 250 ms; clamped to
+     * 5000 ms). Plugins drawing custom rows alongside the camera-menu column can
+     * inspect this instead of installing competing hooks on register_prompt.
+     * Returns VISE_ERR_NOT_SUPPORTED when prompt-stack observation is unavailable
+     * on the active build, or VISE_ERR_INVALID_ARG for null/undersized output. */
+    vise_status_t (VISE_CALL* prompt_stack_snapshot)(
+        void* ctx, uint32_t window_ms, vise_gameui_prompt_stack_v1* out_stack);
+
+    /* Check size before use. Drops the blobs held for the loaded playthrough
+     * and advances the generation, without writing a save. *out_generation
+     * receives the generation now current. UNAVAILABLE when the game save API
+     * could not be wrapped. A pause-menu New Game does not read a save, so
+     * nothing else clears that state. */
+    vise_status_t (VISE_CALL* save_data_reset)(void* ctx, uint64_t* out_generation);
+
+    /* Check size before use. Set (1) or clear (0) the notification dot for
+     * a phone_app_add id. Visible tiles update immediately. Other tiles
+     * use the saved value on their next fill or page turn. */
+    vise_status_t (VISE_CALL* phone_app_dot)(void* ctx, uint32_t id, int32_t on);
+
+    /* Check size before use. Closes the native Pause Menu cleanly without
+     * synthesizing keyboard or gamepad input (thread-safe: enqueues the title's
+     * close-UI-apps command onto the UI thread). Safe to call from any thread
+     * while the Pause Menu is open. Returns VISE_OK when the close request was
+     * accepted, VISE_ERR_UNAVAILABLE when the Pause Menu is not open or the UI
+     * app manager is not active, or VISE_ERR_NOT_SUPPORTED when the close
+     * symbol could not be verified on this build. */
+    vise_status_t (VISE_CALL* pause_close)(void* ctx);
+
+    /* Check size before use. Supplemental Unicode/CJK glyph atlas for ui_kit
+     * (#439). need_text() collects non-Latin UTF-8 characters across scripts;
+     * glyph_atlas() builds and publishes them on demand into a 2048x<=1024
+     * picture (returning VISE_OK + *out_atlas NULL + reason "empty" when no
+     * extra characters were requested, or "building" while rasterizing). */
+    vise_status_t (VISE_CALL* need_text)(void* ctx, const char* utf8, size_t len);
+    vise_status_t (VISE_CALL* glyph_atlas)(
+        void* ctx,
+        const vise_gameui_atlas** out_atlas,
+        const char** out_reason);
+
+    /* Check size before use. Native Settings Pages: multiple plugins and scripts
+     * can each register a dedicated page rendered inside the title's own
+     * Settings screen (native tabs, section headers, switches, int/float
+     * sliders, choice lists, action rows, descriptions, and Restore Default /
+     * Restore All) without installing competing hooks. Stock Settings stays
+     * untouched when opened normally. */
+    vise_status_t (VISE_CALL* settings_page_create)(
+        void* ctx,
+        const char* title,
+        uint32_t* out_page_id);
+    vise_status_t (VISE_CALL* settings_page_destroy)(
+        void* ctx,
+        uint32_t page_id);
+    vise_status_t (VISE_CALL* settings_page_tab_add)(
+        void* ctx,
+        uint32_t page_id,
+        const char* label,
+        uint32_t* out_tab_id);
+    vise_status_t (VISE_CALL* settings_page_section_add)(
+        void* ctx,
+        uint32_t tab_id,
+        const char* label,
+        uint32_t* out_section_id);
+    vise_status_t (VISE_CALL* settings_page_row_add)(
+        void* ctx,
+        uint32_t section_id,
+        const vise_gameui_settings_row_desc_v1* desc,
+        uint32_t* out_row_id);
+    vise_status_t (VISE_CALL* settings_page_row_set_int)(
+        void* ctx,
+        uint32_t row_id,
+        int32_t value);
+    vise_status_t (VISE_CALL* settings_page_row_set_float)(
+        void* ctx,
+        uint32_t row_id,
+        float value);
+    vise_status_t (VISE_CALL* settings_page_row_set_range)(
+        void* ctx,
+        uint32_t row_id,
+        int32_t int_min,
+        int32_t int_max,
+        int32_t int_step,
+        float float_min,
+        float float_max,
+        float float_step);
+    vise_status_t (VISE_CALL* settings_page_row_poll)(
+        void* ctx,
+        uint32_t row_id,
+        int32_t* out_int_value,
+        float* out_float_value,
+        int32_t* out_changed);
+    vise_status_t (VISE_CALL* settings_page_open)(
+        void* ctx,
+        uint32_t page_id);
+    vise_status_t (VISE_CALL* settings_page_is_open)(
+        void* ctx,
+        uint32_t page_id,
+        int32_t* out_open);
+    /* Updates a row's help/description text live (supports native inline
+     * button icon tokens such as ~INPUT_FRONTEND_ACCEPT~). Reuses one text slot per row. */
+    vise_status_t (VISE_CALL* settings_page_row_set_help)(
+        void* ctx,
+        uint32_t row_id,
+        const char* help);
+    /* Writes the row_id currently focused on an active settings page (or 0
+     * if the page is not open or focus is outside the shown rows). */
+    vise_status_t (VISE_CALL* settings_page_get_focused_row)(
+        void* ctx,
+        uint32_t page_id,
+        uint32_t* out_row_id);
+    /* Switches the active tab of an open settings page to tab_id on the next
+     * UI update tick. */
+    vise_status_t (VISE_CALL* settings_page_select_tab)(
+        void* ctx,
+        uint32_t page_id,
+        uint32_t tab_id);
+
+    /* Software raster of a command buffer into one picture_rgba slot.
+     * Same name, width, height and content hash skips the upload and returns
+     * the previous key with *out_skipped = 1. A bad command list or a frame
+     * that runs past the time budget keeps the previous good key
+     * (*out_skipped = 2) instead of uploading black. Width is at most 512 and
+     * height at most 1024. Script thread only. */
+    vise_status_t (VISE_CALL* raster_frame)(
+        void* ctx,
+        const char* name,
+        uint32_t width,
+        uint32_t height,
+        const uint8_t* commands,
+        size_t command_bytes,
+        const vise_gameui_raster_image_v1* images,
+        uint32_t image_count,
+        uint64_t* out_key,
+        int32_t* out_skipped);
+
+    /* Copies the process-wide script-sprite counters. `ctx` is unused.
+     * Counts only calls that pass through NativeRegistry::invoke. */
+    vise_status_t (VISE_CALL* sprite_budget)(
+        void* ctx,
+        vise_gameui_sprite_budget_v1* out);
+
+    /* Show a native settings page row only while the controller row, a switch,
+     * int or list row on the same page, holds a value in [min_value, max_value].
+     * A list row's value is its option index. A hidden controller hides its
+     * dependents too. controller_row_id 0 removes the rule. VISE applies the
+     * rule inside the menu, so it works while plugin ticks are stopped. Hidden
+     * rows keep their values. Check table size before use. */
+    vise_status_t (VISE_CALL* settings_page_row_set_visible_when)(
+        void* ctx,
+        uint32_t row_id,
+        uint32_t controller_row_id,
+        int32_t min_value,
+        int32_t max_value);
+
+    /* Check size before use. Adds a multiple-choice row (the title's own
+     * left/right selector) to a Settings section. The row reads "label: choice",
+     * as the title draws the choice itself only from lists in its own data. Two
+     * options named exactly "Off" and "On" become the title's own switch, which
+     * draws those words. `options` are the 2 to 4 choice names; `descriptions` is NULL or one text per choice, shown in
+     * the Settings page's description pane while that choice is selected (an
+     * entry may be NULL). `value` is the starting choice, 0-based. Texts are
+     * 1..255 bytes of UTF-8. settings_row_poll() reports the choice and
+     * settings_row_remove() removes the row. NOT_SUPPORTED when the title's
+     * selector rows could not be verified on this build. */
+    vise_status_t (VISE_CALL* settings_choice_add)(
+        void* ctx,
+        uint32_t section_id,
+        const char* label,
+        const char* const* options,
+        const char* const* descriptions,
+        uint32_t count,
+        int32_t value,
+        uint32_t* out_id);
+
+    /* Check size before use. Sets a Settings row's value without reporting a
+     * change. An open Settings page shows it when the page is next built. */
+    vise_status_t (VISE_CALL* settings_row_set)(void* ctx, uint32_t id, int32_t value);
+
+    /* In settings_row_needs' choice_mask: hide the row instead of greying it. */
+#define VISE_SETTINGS_NEED_HIDE 0x80000000u
+
+    /* Check size before use. Greys a multiple-choice row out unless another
+     * multiple-choice row, other_id, is on one of the choices in choice_mask
+     * (bit 0 is the first choice). An open page follows at once, also while the
+     * game is paused. Up to two conditions per row, all of which must hold
+     * (OUT_OF_MEMORY for a third); one on a removed row counts as met. With
+     * VISE_SETTINGS_NEED_HIDE in the mask the row is left out of the list until
+     * the condition holds. A greyed or hidden row keeps its value and still
+     * reports it. */
+    vise_status_t (VISE_CALL* settings_row_needs)(
+        void* ctx, uint32_t id, uint32_t other_id, uint32_t choice_mask);
 } vise_gameui_api_v1;
 
 #ifdef __cplusplus

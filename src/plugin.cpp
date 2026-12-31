@@ -1,4 +1,4 @@
-// Rewind: hold LB + RB (or Page Down) and the last 15 seconds run backwards. Offline story mode, ViceHook 0.31.0 or newer.
+// Rewind: hold L1 + R1, LB + RB (or Backtick) and the last 15 seconds run backwards. Offline story mode, ViceHook 0.31.0 or newer.
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -20,12 +20,19 @@
 #include "tasks.h"
 #include "timeline.h"
 #include "traffic_queue.h"
+#include "traffic_restore.h"
+#include "traffic_motion.h"
+#include "traffic_request.h"
+#include "ped_return.h"
+#include "seat_recovery.h"
 #include "vice_air.h"
 #include "scene_guard.h"
 #include "voice_trace.h"
 #include "speech_guard.h"
 #include "rewind_policy.h"
 #include "profile_support.h"
+#include "input_hints.h"
+#include "dualsense.h"
 #include "world.h"
 
 namespace {
@@ -102,10 +109,16 @@ constexpr Switch kSwitch[kSwitches] = {
 struct Around { Entity e; int kind; float distSq; };
 struct Live {
     bool isVehicle = false, isObject = false, isProjectile = false, frozen = false, gameFrozen = false, revived = false, gone = false, hidden = false;
-    int reviveTries = 0, fixTries = 0, seatTries = 0;
+    int reviveTries = 0, fixTries = 0;
+    seat_guard::Attempts<Entity> seating;
+    ped_return::Guard pedReturn;
     bool repaired = false;  // vehicles
     unsigned stood = 0;     // peds: frames put back
     unsigned every = 1;     // put back one frame in so many: see apply
+    unsigned phase = 0;     // stable when another traffic request inserts at the front
+    size_t arrival = 0;     // valid only for our generated vehicles in this round
+    bool verifyHeight = false;
+    unsigned lastVehiclePass = 0;  // anonymous tick index for summary only
     bool lit = false;       // vehicles: headlights held as they were
     float dents = 0;        // vehicles: body health its present dents stand for
     bool reborn = false;   // vehicles: made again in place of one the game took away
@@ -130,6 +143,7 @@ struct Reborn {
     Ped driver{};
     bool asked = false, askedDriver = false, wantsDriver = false, over = false;
     traffic_queue::Retry carTry, driverTry;
+    traffic_restore::Stage stage;
     uint64_t driverModel = 0;
 };
 struct Moment {  // of the world, not of an entity
@@ -169,6 +183,10 @@ struct BrokenRef {
 
 HMODULE g_module;
 std::atomic<bool> g_key{false};
+vice_input::Press keyboardPress;
+vice_input::LastDevice lastDevice;
+vice_ds::Chord g_dsChord;
+bool g_dsConnected=false, g_dsHeld=false, g_dsLast=false, g_dsActions=false;
 Timeline g_timeline;
 std::deque<Moment> g_moments;
 std::deque<Loadout> g_loadout;
@@ -237,8 +255,12 @@ double now() {
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
-void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUp) {
-    if (key == VK_NEXT) g_key = !isUp;
+void onKey(DWORD key, WORD, BYTE scan, BOOL extended, BOOL alt, BOOL repeated, BOOL isUp) {
+    if (!vice_input::matches(key,scan,extended!=0) && key!=keyboardPress.active) return;
+    const bool modified=alt || (GetAsyncKeyState(VK_MENU)&0x8000) ||
+        (GetAsyncKeyState(VK_CONTROL)&0x8000) || (GetAsyncKeyState(VK_LWIN)&0x8000) ||
+        (GetAsyncKeyState(VK_RWIN)&0x8000);
+    g_key=keyboardPress.update(key,scan,extended!=0,modified,repeated!=0,isUp!=0);
 }
 
 bool seated(Ped ped, Vehicle vehicle) { return vehicle.valid() && PED::IS_PED_SITTING_IN_VEHICLE(ped, vehicle); }
@@ -657,7 +679,10 @@ bool preserveTasks(const Entity& e, bool close, VoiceProbe& probe) {
     releaseOurBlock(e);
     return true;
 }
+#include "seat_runtime.inc"
 vice_policy::Work g_work;
+traffic_restore::Observations g_traffic;
+traffic_motion::Totals g_motion;
 vice_policy::RescueHint g_rescue;
 vice_voice::Trace g_voices;
 double g_checkVoicesAt=-1;
@@ -837,7 +862,28 @@ int putDoors(Entity e, const State& s, const float* before) {
     return moved;
 }
 
+void revealArrival(Reborn& item) {
+    if (item.stage.place(
+            [&]{ ENTITY::SET_ENTITY_VISIBLE(item.car, TRUE); },
+            [&]{ if (item.driver.valid() && ENTITY::DOES_ENTITY_EXIST(item.driver))
+                     ENTITY::SET_ENTITY_VISIBLE(item.driver, TRUE); })) ++g_traffic.placed;
+}
+
 void applyVehicle(Entity e, const State& s, Live& live, const Timeline::Track& track) {
+    const bool firstPlacement = live.reborn && !live.hasApplied;
+    bool reanchor = false;
+    bool missed = false;
+    if (!s.rails && live.hasApplied && live.isVehicle) {
+        g_traffic.step(live.lastPos.z,s.pos.z);
+        // Check the previous target once, immediately after placement or
+        // repair. No ambient per-frame position scan or ground snapping.
+        if (live.verifyHeight) {
+            live.verifyHeight = false;
+            const auto observed = ENTITY::GET_ENTITY_COORDS(e, TRUE);
+            reanchor = g_traffic.drift(observed.z,live.lastPos.z);
+            missed = !traffic_restore::Stage::atTarget(distSq(observed,live.lastPos));
+        }
+    }
     const State current = live.damage;
     State dented = current;
     dented.body = live.dents;
@@ -851,12 +897,15 @@ void applyVehicle(Entity e, const State& s, Live& live, const Timeline::Track& t
         repair.fixTyres = current.tyres & ~s.tyres;
     }
     // An engine that burned down slowly comes back in many small steps: those don't count.
+    bool rebuilt = false;
     if (repair.any && (!repair.whole || live.fixTries++ < kTries)) {
         live.repaired = true;
         // p1 = TRUE runs vehicle fire cleanup (0xf96b70) and sets CFire flag 0x80000; without it an engine fire can detonate the car ~15 s later.
         FIRE::STOP_ENTITY_FIRE(e, TRUE, TRUE);
         if (repair.whole) {
             VEHICLE::SET_VEHICLE_FIXED(e);
+            rebuilt = true;
+            ++g_traffic.repairs;
             g_whole.insert(e);
             if (world::hasDriveable(e)) VEHICLE::SET_VEHICLE_UNDRIVEABLE(e, FALSE);
             for (int i = 0; i < kTyres; i++) if (repair.burstTyres >> i & 1) VEHICLE::SET_VEHICLE_TYRE_BURST(e, i, FALSE, 1000.0f);
@@ -897,10 +946,26 @@ void applyVehicle(Entity e, const State& s, Live& live, const Timeline::Track& t
     putDoors(e, s, live.damage.door);
     std::copy_n(s.door, kDoors, live.damage.door);
     if (s.rails) return applyTrain(e, s);
+    // A repair may reset suspension or freeze state despite an unchanged
+    // recorded position. Re-apply the recorded transform on that frame.
+    if (rebuilt || reanchor) {
+        if (live.frozen) ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
+        if (reanchor) ++g_traffic.reanchored;
+    }
     freeze(e, live, true);
     if (s.wheelCount > 0) world::writeWheels(e, s.wheels, s.wheelCount, false);
     if (s.pose) poses::applyDirect(e, s.pose);
-    setTransform(e, s.pos, s.rot, live, true);
+    setTransform(e, s.pos, s.rot, live, !(rebuilt || reanchor || (missed && live.reborn)));
+    live.verifyHeight = rebuilt || firstPlacement;
+    if (live.reborn && live.arrival < g_reborn.size()) {
+        auto& item = g_reborn[live.arrival];
+        if (!item.over && item.car == e && item.stage.hidden) {
+            if (item.stage.ready(firstPlacement,reanchor || missed)) revealArrival(item);
+            else {
+                live.verifyHeight=true;
+            }
+        }
+    }
 }
 
 void heal(Entity e, int health) {
@@ -994,18 +1059,25 @@ void applyPed(Entity e, const State& s, Live& live) {
         live.revived = true;
         live.hasApplied = false;
     }
-    if (s.vehicle.valid() && ENTITY::DOES_ENTITY_EXIST(s.vehicle)) {
-        if (!seated(e, s.vehicle) && live.seatTries++ < kTries) {
+    // A missing vehicle is not an on-foot frame. Do not eject a rider from
+    // a different car or spend retries meant for the next recorded seat.
+    live.seating.target(s.vehicle, s.vehicle.valid() ? s.seat : 0);
+    if (s.vehicle.valid()) {
+        if (!ENTITY::DOES_ENTITY_EXIST(s.vehicle)) return;
+        if (!seated(e, s.vehicle) && live.seating.tries < kTries &&
+            availableSeat(e, s.vehicle, s.seat) && live.seating.take(kTries)) {
             freeze(e, live, false);
             PED::SET_PED_INTO_VEHICLE(e, s.vehicle, s.seat);
             live.hasApplied = false;
         }
         return;  // the vehicle carries them
     }
-    if (PED::IS_PED_IN_ANY_VEHICLE(e, FALSE, FALSE, FALSE) && live.seatTries++ < kTries) {
-        // This one takes a ped out of a vehicle. It wants the place under the feet, about a metre lower.
-        ENTITY::SET_ENTITY_COORDS(e, Vector3{s.pos.x, s.pos.y, s.pos.z - 1.0f}, FALSE, FALSE, FALSE, FALSE, -1.0f);
-        live.hasApplied = false;
+    if (PED::IS_PED_IN_ANY_VEHICLE(e, FALSE, FALSE, FALSE)) {
+        if (live.seating.take(kTries)) {
+            // This one takes a ped out of a vehicle. It wants the place under the feet, about a metre lower.
+            ENTITY::SET_ENTITY_COORDS(e, Vector3{s.pos.x, s.pos.y, s.pos.z - 1.0f}, FALSE, FALSE, FALSE, FALSE, -1.0f);
+            live.hasApplied = false;
+        }
         return;
     }
     // Only once back before the fall: let go earlier, the body is still limp and goes on falling.
@@ -1254,9 +1326,12 @@ void removeReborn(Reborn& r) {
     if (r.car.valid()) remove(r.car);
 }
 
+#include "traffic_request.inc"
+
 // Which of the cars the game took away were near the road the player took. The last ones seen come first: so does the rewind.
 void findReborn() {
     g_reborn.clear();
+    g_carCounts = {};
     g_carJobs = {}; g_driverJobs = {}; g_noDriverModel = 0;
     const auto me = g_timeline.tracks().find(g_player);
     if (me == g_timeline.tracks().end()) return;
@@ -1288,7 +1363,7 @@ void dropReborn(double cursor) {
     const double t = now();
     if (!g_carJobs.open(t)) return;
     size_t alive = g_kept.size(), next = 0;
-    for (const Reborn& r : g_reborn) alive += !r.over && r.car.valid(), next += !r.over && !r.asked && r.carTry.ready(t) && r.from < cursor - kEarly;
+    for (const Reborn& r : g_reborn) alive += !r.over && r.car.valid(), next += !r.over && !r.asked && r.carTry.ready(t) && traffic_request::due(r.from,r.to,cursor,kEarly);
     for (Reborn& r : g_reborn) {  // the farthest behind first
         if (r.over || !r.car.valid() || !next || alive + 8 <= kMostReborn || cursor >= r.from - kNotYet) continue;
         alive--;
@@ -1304,7 +1379,7 @@ void makeCars() {
         const double t = now();
         if (!g_carJobs.open(t) || alive + g_kept.size() + g_carJobs.pending >= kMostReborn) continue;
         // Too late for one the rewind is about to leave: the next instead.
-        const auto next = std::find_if(g_reborn.begin(), g_reborn.end(), [t](const Reborn& r) { return !r.asked && !r.over && r.carTry.ready(t) && r.from < g_cursor - kEarly; });
+        const auto next = traffic_restore::best(g_reborn.begin(), g_reborn.end(), g_cursor, [t](const Reborn& r) { return !r.asked && !r.over && r.carTry.ready(t) && traffic_request::due(r.from,r.to,g_cursor,kEarly); });
         if (next == g_reborn.end()) continue;
         const size_t i = next - g_reborn.begin();
         next->asked = true;
@@ -1314,16 +1389,25 @@ void makeCars() {
         const Timeline::Track* const track = next->track;
         const unsigned round = g_ghostRound;
         const Vector3 at = track->back().pos;
-        Vehicle made{};
+        CarRequest job{look.model,Vector3{at.x, at.y, at.z - 40},track->back().rot.z,round,next->from};
         g_carJobs.begin(next->carTry);
-        const bool ok = spawnVehicle(look.model, Vector3{at.x, at.y, at.z - 40}, track->back().rot.z * 57.29578f, &made) && made.valid();
+        const auto result=traffic_request::run(job,g_carModels);
+        const Vehicle made=job.made;
+        const bool ok=result==traffic_request::End::ready || (result==traffic_request::End::legacy && job.match());
         if (round != g_ghostRound || !g_rewinding) {  // that rewind ended meanwhile
-            if (ok) remove(made);
+            if (ok) job.discard();
             continue;
         }
-        if (g_carJobs.finish(g_reborn[i].carTry, ok, now())) g_reborn[i].asked = false;
+        g_carCounts.add(result);
+        if (g_carJobs.finish(g_reborn[i].carTry, ok, now(), traffic_request::canRetry(result))) g_reborn[i].asked = false;
         if (!ok) continue;
         ENTITY::FREEZE_ENTITY_POSITION(made, TRUE);
+        // Only hide the new, validated, empty car. It starts below the
+        // road and must not be rendered until after its first placement.
+        if (g_reborn[i].stage.begin()) {
+            ENTITY::SET_ENTITY_VISIBLE(made, FALSE);
+            ++g_traffic.staged;
+        }
         world::dress(made, look.parts);
         if (round != g_ghostRound || !g_rewinding) {
             remove(made);
@@ -1333,6 +1417,8 @@ void makeCars() {
         Active a;
         a.e = made, a.track = track;
         a.live.isVehicle = a.live.reborn = a.live.frozen = true;
+        a.live.arrival = i;
+        a.live.phase = static_cast<unsigned>(g_active.size());
         readDamage(made, a.live.damage);
         a.live.dents = a.live.damage.body;
         g_active.insert(g_active.begin(), std::move(a));  // vehicles come first
@@ -1372,6 +1458,10 @@ void makeDrivers() {
         }
         PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(made, TRUE);
         g_deaf.insert(made);
+        if (item.stage.addDriver()) {
+            ENTITY::SET_ENTITY_VISIBLE(made, FALSE);
+            ++g_traffic.hiddenDrivers;
+        }
         PED::SET_PED_INTO_VEHICLE(made, g_reborn[i].car, -1);
         g_reborn[i].driver = made;
     }
@@ -1391,6 +1481,7 @@ void removeStrangers(const Vector3& here) {
     for (int i = 0; i < count; i++) {
         const Entity e = found[i].e;
         if (g_timeline.last(e) || g_hung.count(e) || effect::owns(e) || world::railSpeed(e) || ENTITY::IS_ENTITY_A_MISSION_ENTITY(e) || seated(g_player, e)) continue;
+        if (std::any_of(g_reborn.begin(),g_reborn.end(),[&](const Reborn& r){return !r.over && r.car==e;})) continue;
         withRiders(e, remove);
         g_strangers++;
     }
@@ -1455,10 +1546,22 @@ void apply(double cursor, bool all = false) {
     dropReborn(cursor);
     static unsigned frame = 0;
     frame++;
+    traffic_motion::Pass cadence;
+    std::optional<Shot> camera;
     const std::optional<State> shown = g_timeline.at(g_player, cursor);
     // g_active is already ordered vehicles first, then objects/projectiles and peds, with only entities alive at startRewind.
     for (Active& a : g_active) {
-        if (a.live.gone || a.live.mounted || (!all && (frame + (&a - g_active.data())) % a.live.every)) continue;
+        if (a.live.gone || a.live.mounted) continue;
+        if (a.live.reborn && (a.live.arrival>=g_reborn.size() || g_reborn[a.live.arrival].over ||
+                             !(g_reborn[a.live.arrival].car == a.e))) { a.live.gone=true; continue; }
+        const bool staged = a.live.reborn && g_reborn[a.live.arrival].stage.hidden;
+        if (!traffic_restore::due(frame,a.live.phase,a.live.every,all)) {
+            // Preserve the full release pass, normal slots and the retry timing
+            // of hidden arrivals. Only bring visible vehicle work forward.
+            if (!a.live.isVehicle || !a.live.hasApplied || staged || a.live.hidden ||
+                !cadence.extra(a.live.verifyHeight,a.live.hasApplied,a.live.lastPos.z,
+                             *a.track,cursor,g_motion)) continue;
+        }
         if (a.track->front().mount.on.valid() && cursor <= a.track->front().t && ENTITY::DOES_ENTITY_EXIST(a.e)) {
             remount(a, a.live);
             if (a.live.mounted) continue;
@@ -1493,8 +1596,31 @@ void apply(double cursor, bool all = false) {
         const bool priority = a.e==g_player || a.live.isProjectile || (shown && a.e==shown->vehicle);
         a.live.every = g_work.stride(d2,priority,kPoseRadius,kThirdRadius);
         // A limp body that lay there then too: taken in hand it would lose its limpness, and jump when let go.
+        if (!a.live.isVehicle && !a.live.isObject && !a.live.isProjectile && a.e!=g_player)
+            a.live.pedReturn.observe(s->down,s->dead);
         if (s->down && !a.live.frozen && PED::IS_PED_RAGDOLL(a.e) && distance(s->lying, ENTITY::GET_ENTITY_COORDS(a.e, TRUE)) < kSamePlace) continue;
-        if (a.live.isVehicle) applyVehicle(a.e, *s, a.live, *a.track);
+        if (a.live.isVehicle) {
+            const unsigned steps = g_traffic.steps, drifts = g_traffic.mismatches;
+            applyVehicle(a.e, *s, a.live, *a.track);
+            const bool step = steps != g_traffic.steps, drift = drifts != g_traffic.mismatches;
+            if (step || drift) {
+                const bool hidden = staged || a.live.hidden;
+                bool right = false;
+                if (!hidden && !priority) {
+                    if (!camera) camera=screenNow();
+                    right=traffic_motion::aheadRight(*camera,s->pos);
+                }
+                traffic_motion::classify(g_motion,step,drift,hidden,priority,shown.has_value(),
+                    d2<=kPoseRadius*kPoseRadius,frame-a.live.lastVehiclePass>1u,right);
+            }
+            a.live.lastVehiclePass=frame;
+            if (a.live.reborn && g_reborn[a.live.arrival].stage.failed()) {
+                removeReborn(g_reborn[a.live.arrival]);
+                ++g_traffic.unplaced;
+                a.live.gone=true;
+                continue;
+            }
+        }
         else if (a.live.isObject) {
             // Where the last frame left it and where it goes now: apart means something else moves it.
             if (g_trace && a.live.hasApplied && distance(a.live.lastPos, s->pos) > 0.3f) trace(a, cursor, "from", ENTITY::GET_ENTITY_COORDS(a.e, TRUE)), trace(a, cursor, "to", s->pos);
@@ -1504,12 +1630,16 @@ void apply(double cursor, bool all = false) {
         }
         else applyPed(a.e, *s, a.live);
         if (a.e == g_player) showView(cursor, s->vehicle, s->pos);
-        if (s->pose) poses::hold(a.e, s->pose, 1);
+        // A resurrection can rebuild attachments. Keep applying position, rotation and
+        // health, but once upright let the game animate this NPC's own clothes and hair.
+        if (s->pose && !a.live.pedReturn.ownPose(a.e==g_player,a.live.revived,*s))
+            poses::hold(a.e, s->pose, 1);
     }
     const double actorMs = (now()-start)*1000;
     for (BrokenRef& br : g_brokenRefs) {
         if (!br.fixed && cursor <= br.t) {
             if (world::fixEntityByRef(br.ref)) g_staticMended++;
+            else ++g_traffic.unavailableProps;
             br.fixed = true;
         }
     }
@@ -1704,6 +1834,7 @@ int lookOnceMore() {
 }
 
 void startRewind() {
+    seatFollow.clear();
     const double began = now();
     const int looked = lookOnceMore();
     const double seen = now();
@@ -1729,6 +1860,8 @@ void startRewind() {
     g_viceAir.start();
     g_atStart=false;
     g_work={};
+    g_traffic={};
+    g_motion={};
     g_checkVoicesAt=-1;
     g_speechCheck={};
     g_pressSpeech=g_speechHistory.at(g_clock);
@@ -1750,6 +1883,7 @@ void startRewind() {
     g_seatNow = me ? me->vehicle : Entity{};
     ENTITY::SET_ENTITY_INVINCIBLE(g_player, TRUE);
     int peds = 0, vehicles = 0, vehiclesGone = 0, posed = 0, objects = 0, pedsInGame = 0, vehiclesInGame = 0, most = 0;
+    int pedsGone=0, objectsGone=0;
     // Collect exploded projectiles (up to 8 most recent) so we can respawn real 3D props for their reverse flight.
     struct DeadProj { const Timeline::Track* track; double tEnd; };
     std::vector<DeadProj> deadProjs;
@@ -1765,6 +1899,8 @@ void startRewind() {
             const bool fresh = back.t == g_clock;  // read in this very frame, by lookOnceMore
             if (!fresh && !ENTITY::DOES_ENTITY_EXIST(e)) {
                 vehiclesGone += back.isVehicle;
+                pedsGone += !back.isVehicle && !back.isObject;
+                objectsGone += back.isObject;
                 if (back.isProjectile && back.modelKey != 0) deadProjs.push_back({&track, back.t});
                 continue;
             }
@@ -1791,6 +1927,7 @@ void startRewind() {
             }
             // Or they see the player's car come at them all through the rewind, and jump aside when it ends.
             if (!back.isVehicle && !back.isObject && e != g_player) {
+                a.live.pedReturn.observe(back.down,back.dead);
                 if (g_pressSpeech.find(e) || ENTITY::IS_ENTITY_A_MISSION_ENTITY(e)) {
                     releaseOurBlock(e);  // a fast second press can overlap the previous cooldown
                 } else if (!PED::_GET_BLOCKING_OF_NON_TEMPORARY_EVENTS(e)) {
@@ -1798,6 +1935,7 @@ void startRewind() {
                     g_deaf.insert(e);
                 }
             }
+            a.live.phase = static_cast<unsigned>(g_active.size());
             g_active.push_back(std::move(a));
         }
         if (wantVehicles) carsListed = now();
@@ -1828,9 +1966,11 @@ void startRewind() {
     if (world::handlePool(&hpUsed, &hpCap)) snprintf(hpText, sizeof(hpText), "%d/%d (+%d made)", hpUsed, hpCap, world::handlesMade());
     else snprintf(hpText, sizeof(hpText), "%d made", world::handlesMade());
     char line[320];
-    snprintf(line, sizeof(line), "Rewind: start, %.1f s recorded, %zu live (%d of %d peds, %d of %d vehicles, %d objects, %d with bones, %d peds and vehicles missed), handles %s, recording %.2f ms (worst %.2f)",
+    snprintf(line, sizeof(line), "Rewind: start, %.1f s recorded, %zu live (%d ped tracks, %d peds loaded, %d car tracks, %d vehicles loaded, %d object tracks, %d poses, %d missed), handles %s, recording %.2f ms (worst %.2f)",
              g_clock - oldest(), g_active.size(), peds, pedsInGame, vehicles, vehiclesInGame, objects, posed, late, hpText, g_sampleMs, g_worstMs);
     g_worstMs = 0;
+    logLine(line);
+    snprintf(line,sizeof(line),"Rewind: recorded entities no longer loaded at press - cars %d, peds %d, objects %d (history counts, not all due)",vehiclesGone,pedsGone,objectsGone);
     logLine(line);
     openTrace();
     const double done = now();
@@ -1854,10 +1994,12 @@ bool forgive(const Ped& e) {
 // A ped goes on with what it was doing at S, unless it still is. TRUE: it was given that back.
 bool resume(const Active& a, const State& s, double cursor) {
     if (g_falls.last(a.e)) return false;
+    if (s.vehicle.valid() && !ENTITY::DOES_ENTITY_EXIST(s.vehicle)) return false;
     // Nobody drags them out any more, but their half of it would play on alone.
     if (s.jacked || a.track->back().jacked) {
         TASK::CLEAR_PED_TASKS_IMMEDIATELY(a.e, FALSE, FALSE);
-        if (s.vehicle.valid() && ENTITY::DOES_ENTITY_EXIST(s.vehicle)) PED::SET_PED_INTO_VEHICLE(a.e, s.vehicle, s.seat);
+        if (s.vehicle.valid() && ENTITY::DOES_ENTITY_EXIST(s.vehicle) && availableSeat(a.e, s.vehicle, s.seat))
+            PED::SET_PED_INTO_VEHICLE(a.e, s.vehicle, s.seat);
         logLine("Rewind: a ped no longer dragged out of their car");
         if (s.jacked) return false;  // what they did then was being dragged out
     }
@@ -1946,13 +2088,24 @@ void finishRewind(double cursor) {
             continue;
         }
         if (a.live.reborn) {
-            const auto r = std::find_if(g_reborn.begin(), g_reborn.end(), [&](const Reborn& x) { return x.car == a.e; });
+            if (a.live.arrival >= g_reborn.size() || !ENTITY::DOES_ENTITY_EXIST(a.e)) continue;
+            auto* r=&g_reborn[a.live.arrival];
+            if (!(r->car == a.e)) continue;
             auto s = Timeline::at(*a.track, cursor);
             if (!s && cursor < a.track->front().t) s = a.track->front();  // up the road, where it was first seen
             // Never leave an empty car blocking traffic if its driver didn't finish spawning in time.
-            if (r == g_reborn.end() || r->over || !s || cursor > a.track->back().t || (r->wantsDriver && (!r->driver.valid() || !ENTITY::DOES_ENTITY_EXIST(r->driver)))) continue;
+            if (r->over || !s || cursor > a.track->back().t || (r->wantsDriver &&
+                    (!r->driver.valid() || !ENTITY::DOES_ENTITY_EXIST(r->driver) ||
+                     !(VEHICLE::GET_PED_IN_VEHICLE_SEAT(a.e,-1)==r->driver)))) continue;
             // If spawned after cursor passed front().t, it is still staged 40 m underground: place it before thawing.
             if (!a.live.hasApplied) applyVehicle(a.e, *s, a.live, *a.track);
+            if (r->stage.hidden) {
+                if (!traffic_restore::Stage::atTarget(distSq(ENTITY::GET_ENTITY_COORDS(a.e, TRUE),s->pos))) {
+                    ++g_traffic.unplaced;
+                    continue;  // cleanup removes unplaced pairs before normal traffic resumes
+                }
+                revealArrival(*r);
+            }
             r->over = true;  // it stays
             kept.push_back(*r);
             there.push_back({&a, std::move(*s)});
@@ -1984,6 +2137,26 @@ void finishRewind(double cursor) {
     snprintf(cars, sizeof(cars), "Rewind: traffic failed/retried/recovered/pending cars %u/%u/%u/%u drivers %u/%u/%u/%u, no driver model %u",
         g_carJobs.failures, g_carJobs.retries, g_carJobs.recovered, g_carJobs.pending,
         g_driverJobs.failures, g_driverJobs.retries, g_driverJobs.recovered, g_driverJobs.pending, g_noDriverModel);
+    logLine(cars);
+    const auto untouched=std::count_if(g_reborn.begin(),g_reborn.end(),[](const Reborn& item){
+        return !item.asked && !item.carTry.after && !item.car.valid() && !item.over;
+    });
+    snprintf(cars,sizeof(cars),"Rewind: arrivals staged %u, shown %u, drivers staged %u, placement failed %u, untried %zu, failure budget %u/%u, unconfirmed object repairs %u",
+        g_traffic.staged,g_traffic.placed,g_traffic.hiddenDrivers,g_traffic.unplaced,static_cast<size_t>(untouched),g_carJobs.failures,g_carJobs.limit(),g_traffic.unavailableProps);
+    logLine(cars);
+    snprintf(cars,sizeof(cars),"Rewind: height checks %u, drift over 15 cm %u, max drift %.2f m, reanchored %u, target steps over 50 cm %u, max step %.2f m, full repairs %u",
+        g_traffic.checked,g_traffic.mismatches,g_traffic.maxError,g_traffic.reanchored,g_traffic.steps,g_traffic.maxStep,g_traffic.repairs);
+    logLine(cars);
+    snprintf(cars,sizeof(cars),"Rewind: traffic cadence checks advanced %u, deferred %u, intermediate updates %u, path lookups %u",
+             g_motion.earlyChecks,g_motion.waiting,g_motion.intermediate,g_motion.sampled);
+    logLine(cars);
+    snprintf(cars,sizeof(cars),"Rewind: height steps near %u, far %u, unknown %u, player %u, hidden %u, traffic after gap %u, camera front-right steps %u, drift %u",
+             g_motion.nearSteps,g_motion.distantSteps,g_motion.unknownSteps,g_motion.playerSteps,
+             g_motion.hiddenSteps,g_motion.afterGap,g_motion.rightSteps,g_motion.rightDrift);
+    logLine(cars);
+    const auto& c=g_carCounts;
+    snprintf(cars,sizeof(cars),"Rewind: car requests exact %u, legacy attempts %u, model timeout %u, refused %u, failed %u, unknown %u, invalid %u, expired %u",
+             c.exact,c.legacy,c.model,c.refused,c.failed,c.unknown,c.invalid,c.expired);
     logLine(cars);
     const int ghosts = static_cast<int>(g_ghosts.size());
     int ghostsSpawned = 0;
@@ -2028,17 +2201,35 @@ void finishRewind(double cursor) {
     while (!g_bullets.empty() && g_bullets.back().tStart > cursor) g_bullets.pop_back();
     for (BulletTrack& b : g_bullets) b.decalCleared = false;
     int relit = 0, unseen = 0, mended = 0, switched = 0, revived = 0, stillDead = 0, fixed = 0, stillWrecked = 0, unseated = 0, objects = 0;
+    unsigned walkers = 0, raised = 0, sampled = 0, changedLayout = 0, changedParts = 0;
     g_easing.clear();
     keepFalls(there, cursor);
     g_speechCheck.begin(g_speechHistory.at(cursor));
     VoiceProbe releaseProbe;
+    seatFollow.clear();
+    seatReport = {};
+    seatFreeRoam = vice_recovery::freeRoam();
+    const Vehicle releaseCar = PED::GET_VEHICLE_PED_IS_USING(g_player, FALSE);
     for (const auto& [a, s] : there) {
         const Entity& e = a->e;
         const Live& live = a->live;
         if (!ENTITY::DOES_ENTITY_EXIST(e)) continue;
         const bool dead = ENTITY::IS_ENTITY_DEAD(e);
         // Never register easing on top of a ped actively driven by g_falls (they would fight over the skeleton).
-        if (s.pose && !g_falls.last(e)) g_easing[e] = {s.pose, kEaseSeconds, kEaseSeconds};
+        if (live.pedReturn.ownPose(e==g_player,live.revived,s) && !dead) {
+            ++walkers;
+            if (live.revived) ++raised;
+            // Aggregate evidence only. Parts can differ because of distance or props
+            // too, so this is not a test for any specific garment or visual defect.
+            if (walkers<=6 && s.pose) {
+                const auto present=poses::read(e);
+                if (present) {
+                    ++sampled;
+                    if (s.pose->layout!=present->layout) ++changedLayout;
+                    if (s.pose->partsHash!=present->partsHash) ++changedParts;
+                }
+            }
+        } else if (s.pose && !g_falls.last(e)) g_easing[e] = {s.pose, kEaseSeconds, kEaseSeconds};
         if (s.isObject) {
             objects++;
             mended += live.repaired;
@@ -2094,7 +2285,7 @@ void finishRewind(double cursor) {
             stillDead++;
         }
         if (s.vehicle.valid()) {
-            if (!seated(e, s.vehicle)) unseated++;
+            countSeat(*a, s, cursor, distSq(s.pos, here), releaseCar, unseated);
         } else if (!live.gameFrozen && !s.rails && !s.flying && !g_falls.last(e) && !(s.isObject && still(s))) {
             ENTITY::SET_ENTITY_VELOCITY(e, s.vel);
             if (s.isObject || s.isVehicle) ENTITY::SET_ENTITY_ANGULAR_VELOCITY(e, Timeline::spinAt(*a->track, cursor));
@@ -2121,7 +2312,8 @@ void finishRewind(double cursor) {
         if (!ENTITY::DOES_ENTITY_EXIST(r.car)) continue;
         const auto s = Timeline::at(*r.track, cursor);
         if (r.driver.valid() && ENTITY::DOES_ENTITY_EXIST(r.driver)) {
-            if (!seated(r.driver, r.car)) PED::SET_PED_INTO_VEHICLE(r.driver, r.car, -1);
+            if (!seated(r.driver, r.car) && availableSeat(r.driver, r.car, -1))
+                PED::SET_PED_INTO_VEHICLE(r.driver, r.car, -1);
             VEHICLE::SET_VEHICLE_HANDBRAKE(r.car, FALSE);
             VEHICLE::SET_VEHICLE_ENGINE_ON(r.car, TRUE, TRUE, FALSE);
             const float speed = s ? std::hypot(s->vel.x, s->vel.y) : 0;
@@ -2165,6 +2357,12 @@ void finishRewind(double cursor) {
         const auto& moment=g_moments.back();
         vice_recovery::release(moment.profile,cursor-moment.t,cursor);
     } else vice_recovery::reset();
+    if (walkers) {
+        char info[224];
+        snprintf(info,sizeof(info),"Rewind: on-foot pose handed back %u (revived %u), compared %u, layout changed %u, parts changed %u",
+                 walkers,raised,sampled,changedLayout,changedParts);
+        logLine(info);
+    }
     const poses::Stats bones = poses::stats();
     const particles::Stats smoke = particles::stats();
     const audio::Stats snd = audio::stats();
@@ -2202,6 +2400,7 @@ void finishRewind(double cursor) {
     g_pressSpeech={};
     g_checkVoicesAt=cursor+.5;
     g_clock = cursor;
+    startSeatChecks();
     g_wipeUntil = cursor + kWipe;
     if (calmNext) calm(), g_letGoAt = cursor, g_watchUntil = cursor + kWatch;
     g_effects.erase(std::remove_if(g_effects.begin(), g_effects.end(), [&](const Seen& e) { return e.from > cursor; }), g_effects.end());
@@ -2236,7 +2435,7 @@ void drawOverlay(double cursor, double start) {
             g_atStart=true;
             logLine("Rewind: start of history, waiting for release");
         }
-        drawText(g_key ? "Start of rewind  -  Release Page Down" : "Start of rewind  -  Release LB + RB",
+        drawText(vice_input::boundary(g_key.load(),g_dsHeld),
                  0.5f,0.14f,0.027f,0xFFFFFFFF,1);
     } else if (vice_voice::warn(g_voices.read(cursor,start).crossed)) {
         drawText("Dialogue may not replay",0.5f,0.14f,0.027f,0xFFFFFFFF,1);
@@ -2247,6 +2446,9 @@ void drawOverlay(double cursor, double start) {
 
 // The copies of tasks are the game's memory: they go back while it still listens.
 void unload() {
+    vice_ds::close();
+    seatFollow.clear();
+    CarRequest::shutdown();
     g_viceAir.close();
     letGo();
     hearAgain();
@@ -2262,6 +2464,8 @@ void unload() {
 
 // Restore the normal game state before dropping any tracks referenced by live entities.
 void forgetHistory() {
+    g_dsChord={}; g_dsHeld=false;
+    seatFollow.clear();
     letGo();
     // Every timeline boundary retires pending corrections from the old player.
     g_newcomers.clear();
@@ -2327,39 +2531,110 @@ bool sceneBlocked() {
     }
 }
 
+// The launcher's native PlayStation reader bypasses the SDK's XInput
+// mask. Disable the specific game actions for this frame only. Never take
+// over the pad, the camera, pause or the controller's output interface.
+constexpr unsigned actionId(const char* s) {
+    unsigned h=0;
+    while (*s) {
+        const unsigned c=static_cast<unsigned char>(*s++);
+        h+=(c>='A' && c<='Z') ? c+32 : c;
+        h+=(h<<10); h^=h>>6;
+    }
+    h+=h<<3; h^=h>>11;
+    return h+(h<<15);
+}
+void maskShoulderActions() {
+    static constexpr unsigned actions[]={
+        actionId("INPUT_OPEN_WHEEL_MENU"),actionId("INPUT_SELECT_NEXT_WHEEL"),
+        actionId("INPUT_HUD_QUICK_SELECT_NEXT_WHEEL"),actionId("INPUT_VEH_OPEN_VEHICLE_MENU"),
+        actionId("INPUT_DRAW_WEAPON"),actionId("INPUT_COVER")
+    };
+    for (const auto action:actions) PAD::DISABLE_CONTROL_ACTION(0,action,TRUE);
+}
+
 bool buttonsHeld(double dt) {
     static vice_recovery::ShoulderHold hold;
-    VhPad pad = {};
+    static bool combo=false;
+    static double alone=0;
+    VhPad pad={};
     getPadState(&pad);
-    const bool lb = pad.buttons & kLeftShoulder, rb = pad.buttons & kRightShoulder;
-    // Pressed together only: with LB held, RB turns the pages of the weapon wheel.
-    static bool combo = false;
-    static double alone = 0;  // how long one has been down without the other
-    if (!g_sceneGuard.armed(g_key, lb, rb)) {
-        hold = {};
-        alone = 0;
-        combo = false;
-        g_comboAt = 1e18;
+    const auto stamp=GetTickCount64();
+    const auto ds=vice_ds::poll(stamp);
+    static vice_ds::Tick lastReadyLog=0;
+    if (ds.valid && !g_dsConnected && (!lastReadyLog || stamp-lastReadyLog>=5000)) {
+        logLine("Rewind: DualSense read-only input ready, native L1 + R1");
+        lastReadyLog=stamp;
+    }
+    if (!ds.valid && g_dsConnected && g_dsHeld)
+        logLine("Rewind: DualSense signal lost, releasing hold");
+    g_dsConnected=ds.valid;
+    LASTINPUTINFO kbm{sizeof kbm,0};
+    GetLastInputInfo(&kbm);
+    const bool moving=std::abs(int(pad.thumbLX))>16000 || std::abs(int(pad.thumbLY))>16000 ||
+        std::abs(int(pad.thumbRX))>16000 || std::abs(int(pad.thumbRY))>16000 ||
+        pad.leftTrigger>60 || pad.rightTrigger>60;
+    lastDevice.sample(stamp,kbm.dwTime,pad.buttons,moving);
+    const bool lb=(pad.buttons & kLeftShoulder)!=0, rb=(pad.buttons & kRightShoulder)!=0;
+    const bool phone=!g_rewinding && (g_key || ds.bits || (lb && rb)) && vice_recovery::phoneOpen();
+    if (g_key && phone) {
+        keyboardPress.block();
+        g_key=false;
+        logLine("Rewind: Backtick ignored while using the phone");
+    }
+    if (!g_sceneGuard.armed(g_key,lb || (ds.bits&vice_ds::Left),rb || (ds.bits&vice_ds::Right))) {
+        g_dsChord={}; g_dsHeld=false;
+        hold={}; alone=0; combo=false;
+        g_comboAt=1e18;
         return false;
     }
-    if (!lb && !rb) {
-        combo = false, alone = 0;
-        if (!g_rewinding) g_comboAt = 1e18;
-    } else if (!combo) {
-        combo = lb && rb && alone <= kTogether;
-        if (combo) g_comboAt = g_clock - alone;
-        else alone += dt;
+    const bool focused=ds.valid && vice_ds::foreground();
+    const bool nativeAllowed=focused && !phone && (!ds.bits || g_rewinding || MISC::GET_FRAME_TIME()>0.f);
+    const auto ps=g_dsChord.step(ds,nativeAllowed,stamp,static_cast<vice_ds::Tick>(kTogether*1000.0));
+    // One reason per unsuccessful in-game pair. Never record raw input.
+    static bool pairWasDown=false;
+    if (focused && ds.bits==vice_ds::Both && !pairWasDown && !ps.mask) {
+        if (phone) logLine("Rewind: native pair ignored while using the phone");
+        else if (!nativeAllowed) logLine("Rewind: native pair ignored while gameplay is paused");
+        else if (g_dsChord.expired) logLine("Rewind: late pair left to the item wheel (over 250 ms)");
+        else logLine("Rewind: release both shoulders before a fresh pair");
     }
-    // Nothing but START and the camera reaches the game during a rewind, nor the combo until both are let go.
+    pairWasDown=ds.bits==vice_ds::Both;
+    if (ps.mask && g_dsActions) maskShoulderActions();
+    if (ps.started) {
+        g_comboAt=g_clock-static_cast<double>(ps.leadMs)*0.001;
+        logLine(g_dsActions ? "Rewind: native L1 + R1 paired, wheel actions held" :
+                              "Rewind: native L1 + R1 paired, action mask unavailable");
+    }
+    if (nativeAllowed && ds.bits) { lastDevice.keyboard=false; g_dsLast=true; }
+    else if (!ds.valid || lastDevice.keyboard || moving || pad.buttons) g_dsLast=false;
+    // Never join inputs from different paths, or let a mirrored SDL pad
+    // count the same press twice. Hold timing is per physical combination.
+    const bool nativeWasHeld=g_dsHeld;
+    g_dsHeld=ps.pair;
+    if (g_dsHeld!=nativeWasHeld) hold={};
+    if (ps.mask || nativeWasHeld || phone || (ds.bits && !nativeAllowed)) {
+        combo=false; alone=0;
+        if (!ps.pair && !g_rewinding) g_comboAt=1e18;
+    } else if (!lb && !rb) {
+        combo=false; alone=0;
+        if (!g_rewinding) g_comboAt=1e18;
+    } else if (!combo) {
+        combo=lb && rb && alone<=kTogether;
+        if (combo) g_comboAt=g_clock-alone;
+        else alone+=dt;
+    }
+    // Preserve the original SDK behavior for Xbox and SDL controllers.
     if (g_rewinding) holdGamePad(g_module, "Rewind", (0xFFFFu & ~kStart & ~0x0C00u) | VH_PADMASK_LT | VH_PADMASK_RT | VH_PADMASK_LEFT_STICK);
-    else if (combo) holdGamePad(g_module, "Rewind", kLeftShoulder | kRightShoulder);
-    const double held = hold.update(combo && lb && rb,dt);
+    else if (combo || (ps.mask && (lb || rb))) holdGamePad(g_module, "Rewind", kLeftShoulder | kRightShoulder);
+    const bool both=ps.pair || (combo && lb && rb);
+    const double held=hold.update(both,dt);
     const bool hint=held>0 && !g_rewinding && g_rescue.show(g_clock);
     const bool quicker=hint && vice_recovery::fastPress();
     if (quicker && !g_key && held>=.1 && held<kHoldSeconds && g_clock-oldest()>=.2)
         logLine("Rewind: low health quick hold accepted");
-    return g_key || held >= vice_recovery::holdThreshold(hint,quicker,kHoldSeconds)
-        || (g_rewinding && combo && lb && rb);
+    return g_key || held>=vice_recovery::holdThreshold(hint,quicker,kHoldSeconds)
+        || (g_rewinding && both && nativeWasHeld==g_dsHeld);
 }
 
 void scriptMain() {
@@ -2372,10 +2647,16 @@ void scriptMain() {
     g_audio = audio::install(g_module);
     g_stats = stats::install(g_module);
     vice_recovery::initialize();
+    seatNativeChecks = seatChecksSupported();
+    logLine(seatNativeChecks ? "Rewind: 5.3, native DualSense, seat follow-up ready" :
+        "Rewind: 5.3, native DualSense, seat follow-up disabled (unsupported checks)");
+    logLine(CarRequest::available() ? "Rewind: VISE tracked traffic available, pedestrian recovery enabled" :
+        "Rewind: standard traffic fallback, pedestrian recovery enabled");
+    g_dsActions = nativeExists(0xF863094301664992ull)!=FALSE;
     g_contextAvailable = nativeExists(0x56C92433B5671DD7ull)!=FALSE;
     effect::install(g_module);
     char line[192];
-    snprintf(line, sizeof(line), "Rewind: loaded, hold LB + RB or Page Down. Bones %s, smoke %s, explosions %s, bullets %s, audio %s, stats %s, police %s, clothes %s",
+    snprintf(line, sizeof(line), "Rewind: loaded, hold L1 + R1, LB + RB or Backtick. Bones %s, smoke %s, explosions %s, bullets %s, audio %s, stats %s, police %s, clothes %s",
              g_bones ? "on" : "OFF", g_smoke ? "on" : "OFF", g_blasts ? "on" : "OFF", g_bulletHook ? "on" : "OFF",
              g_audio ? "on" : "OFF", g_stats ? "on" : "OFF", law ? "on" : "OFF", dress ? "on" : "OFF");
     logLine(line);
@@ -2425,6 +2706,7 @@ void scriptMain() {
             if (t - gaveBack > 1) giveBack(kKeepBack), gaveBack = t;
             if (g_clock < g_policeUntil) goPolice(g_police);
             watchPolice();
+            followSeats(held);
             if (g_clock < g_wipeUntil) wipeMarks();
             if (g_clothes && clothes::goTo(g_player, *g_clothes, now())) g_clothes = nullptr;
             effect::frame(g_player, nullptr, nullptr, dt);
@@ -2440,8 +2722,10 @@ void scriptMain() {
                     logLine("Rewind: major injury, manual rewind available");
             }
             if(!held && g_rescue.show(g_clock))
-                drawText("Low health  -  Hold LB + RB or Page Down to rewind",0.5f,0.14f,0.027f,0xFFFFFFFF,1);
+                drawText(vice_input::injury(lastDevice.keyboard,g_dsLast),0.5f,0.14f,0.027f,0xFFFFFFFF,1);
             if (!held || g_clock - oldest() < 0.2) continue;
+            logLine(g_key ? "Rewind: Backtick held" : (g_dsHeld ? "Rewind: DualSense L1 + R1 held" :
+                    "Rewind: controller hold"));
             startRewind();
             cursor = g_clock;
             last = now();  // what the start took is not time to go back

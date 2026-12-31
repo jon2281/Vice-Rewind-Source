@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Rewind CXX)
+project(Rewind CXX RC)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "ViceHook plugins are x64 only")
@@ -12,7 +12,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no VC
 # The SDK folder of a ViceHook release zip. Point this at a newer one to build against it.
 set(VICEHOOK_SDK "${CMAKE_SOURCE_DIR}/SDK" CACHE PATH "ViceHook SDK folder (inc/ and lib/)")
 
-add_library(Rewind SHARED src/plugin.cpp src/particles.cpp src/poses.cpp src/world.cpp src/explosions.cpp src/audio.cpp src/stats.cpp src/tasks.cpp src/police.cpp src/clothes.cpp src/effect.cpp)
+add_library(Rewind SHARED src/version_rewind.rc src/plugin.cpp src/particles.cpp src/poses.cpp src/world.cpp src/explosions.cpp src/audio.cpp src/stats.cpp src/tasks.cpp src/police.cpp src/clothes.cpp src/effect.cpp)
 set_target_properties(Rewind PROPERTIES SUFFIX ".asi")
 target_include_directories(Rewind PRIVATE "${VICEHOOK_SDK}/inc")
 target_link_libraries(Rewind PRIVATE "${VICEHOOK_SDK}/lib/ViceHook.lib")
@@ -26,6 +26,25 @@ if(VICEHOOK_SIM AND EXISTS "${VICEHOOK_SDK}/sim/CMakeLists.txt")
 endif()
 
 enable_testing()
+add_executable(seat_runtime_test src/seat_runtime_test.cpp)
+target_include_directories(seat_runtime_test PRIVATE "${VICEHOOK_SDK}/inc")
+target_compile_options(seat_runtime_test PRIVATE /W4 /WX /utf-8)
+add_test(NAME seat_runtime COMMAND seat_runtime_test)
+add_executable(ped_return_test src/ped_return_test.cpp)
+target_compile_options(ped_return_test PRIVATE /W4 /WX /utf-8 /UNDEBUG)
+add_test(NAME ped_return COMMAND ped_return_test)
+add_executable(traffic_request_test src/traffic_request_test.cpp)
+target_compile_options(traffic_request_test PRIVATE /W4 /WX /utf-8 /UNDEBUG)
+add_test(NAME traffic_request COMMAND traffic_request_test)
+add_executable(traffic_native_test src/traffic_native_test.cpp)
+target_include_directories(traffic_native_test PRIVATE "${VICEHOOK_SDK}/inc")
+target_compile_definitions(traffic_native_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN VICEHOOK_BUILDING)
+target_compile_options(traffic_native_test PRIVATE /W4 /WX /utf-8 /UNDEBUG)
+add_test(NAME traffic_native COMMAND traffic_native_test)
+add_test(NAME traffic_legacy COMMAND traffic_native_test --fallback)
+add_executable(input_hints_test src/input_hints_test.cpp)
+target_compile_options(input_hints_test PRIVATE /W4 /WX /utf-8 /UNDEBUG)
+add_test(NAME input_hints COMMAND input_hints_test)
 add_executable(scene_guard_test src/scene_guard_test.cpp)
 target_compile_definitions(scene_guard_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(scene_guard_test PRIVATE /W4 /WX /utf-8)
@@ -41,12 +60,16 @@ add_executable(vice_air_test src/vice_air_test.cpp)
 target_compile_definitions(vice_air_test PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(vice_air_test PRIVATE /W4 /WX /utf-8)
 add_test(NAME vice_air COMMAND vice_air_test)
+add_executable(traffic_motion_test src/traffic_motion_test.cpp)
+target_include_directories(traffic_motion_test PRIVATE "${VICEHOOK_SDK}/inc")
+target_compile_options(traffic_motion_test PRIVATE /W4 /WX /utf-8)
+add_test(NAME traffic_motion COMMAND traffic_motion_test)
 add_executable(timeline_test src/test.cpp)
 target_include_directories(timeline_test PRIVATE "${VICEHOOK_SDK}/inc")
 add_test(NAME timeline COMMAND timeline_test)
-# The whole plugin in a small fake world (SDK/sim/vhsim.cpp): a ped dies and a car is wrecked at 1.5 s, then Page Down.
+# The whole plugin in a small fake world (SDK/sim/vhsim.cpp): a ped dies and a car is wrecked at 1.5 s, then Backtick.
 add_test(NAME rewind_world COMMAND vhsim $<TARGET_FILE:Rewind> --result PLAYER_PED_ID=7 --result DOES_ENTITY_EXIST=1
-  --result GET_ENTITY_HEALTH=150 --result GET_VEHICLE_ENGINE_HEALTH=1000.0 --result IS_VEHICLE_WINDOW_INTACT=1 --ticks 60 --key 0x22 --ticks 5
+  --result GET_ENTITY_HEALTH=150 --result GET_VEHICLE_ENGINE_HEALTH=1000.0 --result IS_VEHICLE_WINDOW_INTACT=1 --ticks 60 --key 0xC0 --ticks 5
   --expect "revived 1 (still dead 0), fixed 1 (still wrecked 0)" --expect "native ENTITY::FREEZE_ENTITY_POSITION(21, 0, 1)"
   --expect "native ENTITY::FREEZE_ENTITY_POSITION(21, 0, 0)" --expect "native ENTITY::FREEZE_ENTITY_POSITION(31, 0, 0)"
   --expect "native ENTITY::SET_ENTITY_INVINCIBLE(7, 0, 0)" --expect-not "RESURRECT_PED(7")
@@ -112,3 +135,15 @@ add_test(NAME recovery COMMAND recovery_test)
 add_executable(speech_guard_test src/speech_guard_test.cpp)
 target_compile_options(speech_guard_test PRIVATE /W4 /WX /utf-8 /UNDEBUG)
 add_test(NAME speech_guard COMMAND speech_guard_test)
+
+# Native Sony input remains read-only. The probe is a separate, opt-in
+# hardware check. Tests use fixtures and never require a connected controller.
+target_sources(Rewind PRIVATE src/dualsense.cpp)
+target_link_libraries(Rewind PRIVATE hid user32)
+add_executable(dualsense_probe EXCLUDE_FROM_ALL src/dualsense_probe.cpp src/dualsense.cpp)
+target_compile_options(dualsense_probe PRIVATE /W4 /WX /utf-8)
+target_compile_definitions(dualsense_probe PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(dualsense_probe PRIVATE hid user32)
+add_executable(dualsense_test src/dualsense_test.cpp)
+target_compile_options(dualsense_test PRIVATE /W4 /WX /utf-8 /UNDEBUG)
+add_test(NAME dualsense COMMAND dualsense_test)
