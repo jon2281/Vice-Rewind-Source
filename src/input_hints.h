@@ -34,10 +34,12 @@ struct LastDevice {
         buttons=pad;analog=movement;
     }
 };
-inline const char* injury(bool keyboard){
+inline const char* injury(bool keyboard,bool ps5=false){
+    if (ps5 && !keyboard) return "Low health  -  Hold L1 + R1 to rewind";
     return keyboard?"Low health  -  Hold Backtick to rewind":"Low health  -  Hold LB + RB to rewind";
 }
-inline const char* boundary(bool keyboard){
+inline const char* boundary(bool keyboard,bool ps5=false){
+    if (ps5 && !keyboard) return "Start of rewind  -  Release L1 + R1";
     return keyboard?"Start of rewind  -  Release Backtick":"Start of rewind  -  Release LB + RB";
 }
 } // namespace vice_input

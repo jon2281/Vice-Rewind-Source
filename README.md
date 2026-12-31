@@ -1,28 +1,48 @@
-# Vice Rewind · 5.3.7 test build
+![Vice Rewind](docs/vice-rewind.svg)
 
-<p align="center">
-  Built on <a href="https://github.com/Wilnox23/Tenet-VI/tree/v0.8.7"><strong>Tenet-VI v0.8.7</strong></a> by <a href="https://github.com/Wilnox23"><strong>Wilnox23</strong></a> · <a href="https://github.com/jon2281/Vice-Rewind-Source">Source fork and history</a><br>
-  <sub>ViceHook · GTA VI NativeDB · Kerosene · VISE · <a href="CREDITS.md">All credits and licenses</a></sub>
-</p>
+Based on [Tenet-VI by Wilnox23](https://github.com/Wilnox23/Tenet-VI). [Credits and licenses](CREDITS.md) · [Build from source](BUILD.md) · [Faster low-health hold](OPTIONS.md)
 
-**Source preview · offline Story Mode.** For the packaged version, use [5.2 Preview](https://github.com/jon2281/Vice-Rewind/releases/tag/v5.2-preview). The [release guide](https://github.com/jon2281/Vice-Rewind) and [release source](https://github.com/jon2281/Vice-Rewind-Source) remain available.
+# Vice Rewind 5.3 Preview
 
-## Changes in this branch
+[**Download Windows x64 ZIP**](https://github.com/jon2281/Vice-Rewind/releases/download/v5.3-preview/Vice-Rewind-5.3-Preview-Windows-x64.zip) · [SHA-256](https://github.com/jon2281/Vice-Rewind/releases/download/v5.3-preview/Vice-Rewind-5.3-Preview-SHA256SUMS.txt) · [Release page](https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3-preview) · [Earlier 5.2 Preview](https://github.com/jon2281/Vice-Rewind/releases/tag/v5.2-preview)
 
-### In free roam
+**Rewind up to 15 seconds of offline Story Mode.** This update adds native DualSense controls, changes the keyboard shortcut and improves the handoff to your music. Built on [Tenet-VI by Wilnox23](https://github.com/Wilnox23/Tenet-VI).
 
-Hold **LB + RB** on Xbox, **L1 + R1** on PlayStation or the **backtick key** on a keyboard. Release to resume. This branch checks the recorded seat, gives a detached rider one bounded retry under strict conditions and leaves a confirmed occupant free to get out. The player can still see people make a new decision after release.
+## Start here
 
-The last drive with the earlier 5.3.6 radio returned 41 matching seat checks across six rewinds. The follow-up placement path was exercised in simulation only. All six YouTube Music seeks were confirmed on that drive. These are observations from one session.
+Back up your saves, close the game and use a separate profile. Move any old Rewind or Tenet-VI plug-in outside the active folders. Use a compatible runner with ViceHook 0.31.0 or newer. Copy **plugins/Rewind.asi** into your launcher’s **plugins** folder. Enable it in the profile if needed. Use one rewind plug-in at a time.
 
-### Build and test
+| Device | Hold to rewind |
+| --- | --- |
+| PlayStation 5 DualSense | L1 + R1 together |
+| Xbox | LB + RB |
+| Keyboard | Backtick (&#96;) |
 
-Follow the build commands in [BUILD.md](BUILD.md). All 18 rewind tests passed. The [optional radio overlay](bridge/README.md) corresponds to the 5.3.8 preview. Earlier [release tests](docs/testing.md) and the 5.2 installer notes describe the public package.
+Drive for 25 seconds, then hold and release. At **Start of rewind**, release when you’re ready. Press both shoulders together to rewind. L1 alone still opens the item wheel.
 
-A rewind cannot restore a completed death, a checkpoint or every line of scripted dialogue. Criminal Profile comparisons remain read-only by default.
+<picture>
+  <source media="(max-width: 680px)" srcset="docs/rewind-drive-mobile.svg">
+  <img src="docs/rewind-drive.svg" alt="Three steps to your first drive with Vice Rewind 5.3 Preview">
+</picture>
 
-## Pairing
+## What we tested
 
-The matching companion is [Vice Air 5.3.8](https://github.com/jon2281/GTA-6-Custom-Radio-Station/tree/preview/vice-air-5.3.8). Use only one copy of each plug-in. The optional DJ recordings are separate from the source code.
+On the development build, one full 15-second rewind and three short holds worked on native DualSense. The player confirmed the item wheel stayed closed and L1 alone still worked. YouTube Music confirmed all four seeks on the same tracks. The packaged plug-in passed 24 offline tests. We checked placement and rollback after extraction on three sample profiles.
 
-[Credits and licenses](CREDITS.md) · [Original release guide](https://github.com/jon2281/Vice-Rewind)
+## What we’re fixing
+
+Traffic can still stop, disappear or jump, especially on long holds. We’re checking when vehicles unload and whether drivers keep moving after release. Dialogue, completed deaths, story events and criminal history cannot reliably be reversed.
+
+## What we’ll test next
+
+Compare the same busy road at low and high speed, check the first seconds after release, and repeat with Xbox, keyboard and native DualSense. We’ll also check track changes and short music history.
+
+**Optional radio** · Use [Vice Air Radio R5.5 Preview](https://github.com/jon2281/Vice-Air-Radio/releases/tag/r5.5-preview) for Rewind Settings, supported music sync and Nina’s reactions. This ZIP contains one Rewind plug-in. Skip the older 5.2 radio add-on when using R5.5.
+
+[Picture guide and roadmap](https://github.com/jon2281/Vice-Rewind-Source/blob/main/NEXT.md) · [Credits and licenses](https://github.com/jon2281/Vice-Rewind-Source/blob/preview/rewind-5.3/CREDITS.md) · [Original project](https://github.com/Wilnox23/Tenet-VI)
+
+**Preview build** · Tested in offline Story Mode on Vodka Continued 1.1.4 in Legacy mode with VISE 1.2.1. Back up your profile. The game, launcher and loader are separate. The final package still needs a clean-PC test. GitHub’s automatic source archives are for developers.
+
+The optional radio code is maintained in the [matching R5.5 source](https://github.com/jon2281/GTA-6-Custom-Radio-Station/tree/preview/vice-air-r5.5). The Windows package includes the same Rewind source under `Source/Vice-Rewind`.
+
+[Back to the main project](https://github.com/jon2281/Vice-Rewind-Source) · [License](LICENSE)

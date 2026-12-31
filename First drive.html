@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Vice Rewind 5.3 Preview · First drive</title><style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#73ecd2;--blue:#aec8ef;--pink:#ffaeab;--panel:#171f31;--ink:#f3f7ff;--muted:#c1cce1}
+body{margin:0;background:#0b0f1a;color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}
+main{max-width:1020px;padding:24px 36px 50px;margin:auto}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:white}a:focus-visible,summary:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+nav,footer{display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
+nav b{color:var(--mint);margin-right:auto;letter-spacing:.09em;text-transform:uppercase;font-size:.83rem}
+img{display:block;max-width:100%;width:100%;height:auto}
+header>img{border-radius:17px;margin:21px 0}header p{font-size:1.13rem;margin:10px 0 0;max-width:790px}
+h1,h2,h3{letter-spacing:-.028em;line-height:1.15;margin:0}
+h1{font-size:clamp(2rem,4vw,2.8rem)}h2{font-size:1.55rem;margin:32px 0 12px}
+p{color:var(--muted);margin:10px 0 0}strong{color:var(--ink)}
+.flow{display:block;margin:24px 0}
+section{border-top:1px solid #314059;margin-top:27px;scroll-margin-top:10px}
+ol{padding:0;list-style:none;counter-reset:item;margin:0}
+li{position:relative;padding-left:41px;margin:17px 0;counter-increment:item;color:var(--muted)}
+li:before{content:counter(item);position:absolute;left:0;top:0;border-radius:100%;background:var(--mint);color:#0b2023;text-align:center;width:28px;line-height:28px;font-size:.9rem;font-weight:700}
+.split{display:grid;gap:14px 30px;grid-template-columns:1fr 1fr;align-items:center}
+figure{margin:0;padding:0}figure img{border-radius:12px;border:1px solid #34405b}
+figcaption{font-size:.86rem;color:var(--muted);text-align:center;margin:8px}
+aside{padding:16px 20px;border-radius:9px;border-left:4px solid var(--pink);background:#261d2a;color:#ffdddc;margin:20px 0}
+details{margin:16px 0;border-radius:14px;background:var(--panel);padding:17px 23px;overflow-wrap:anywhere}
+summary{font-weight:650;color:var(--mint);cursor:pointer}
+details .split{margin-top:18px}
+.panel{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:17px 0}
+.panel div{border-radius:14px;background:var(--panel);padding:19px}
+.panel b{display:block;color:var(--mint);font-size:1.4rem;margin-top:5px}
+code{font-size:.95em;color:var(--blue);overflow-wrap:anywhere}
+footer{border-top:1px solid #314059;margin-top:32px;padding-top:18px}
+@media(max-width:710px){main{padding:19px 18px 38px}.split,.panel{grid-template-columns:1fr}nav b{flex-basis:100%}.panel div{padding:13px 18px;display:flex;align-items:baseline;justify-content:space-between;gap:10px}.panel b{font-size:1.13rem}header p{font-size:1rem}nav{gap:9px 16px}details{padding:15px 14px}h2{margin-top:26px}}
+@media print{*{color:#000!important;background:white!important}details{break-inside:avoid}figure,.panel,li{break-inside:avoid}a{text-decoration:none}}
+</style></head><body><main id="top"><nav><b>5.3 Preview &nbsp; / &nbsp; Windows x64</b><a href="#start">Install</a><a href="#keys">Controls</a><a href="#music">Music</a><a href="#restore">Restore</a></nav>
+ <header><img src="docs/vice-rewind.svg" alt="Vice Rewind, based on Tenet-VI by Wilnox23"><h1>Try your first rewind</h1><p>Drive in free roam, hold to go back up to 15 seconds and release to resume. Use a separate offline Story Mode profile and keep your saves backed up.</p></header>
+ <section id="start"><h2>Install one plug-in</h2><ol>
+ <li>Close the game and launcher. Extract the ZIP outside the game. Use a runner with <strong>ViceHook 0.31.0 or newer</strong>.</li>
+ <li>Move older copies of <strong>Rewind.asi</strong> or <strong>Tenet-VI</strong> outside the active mods and plugins folders. Keep the originals and your settings.</li>
+ <li>Copy <strong>plugins/Rewind.asi</strong> into the runner’s <strong>plugins</strong> folder. Enable it in the active profile if required. Leave the source files in the extracted folder.</li></ol></section>
+ <section id="keys"><h2>Hold to rewind</h2><div class="panel"><div>PS5 DualSense<b>L1 + R1</b></div><div>Xbox<b>LB + RB</b></div><div>Keyboard<b>Backtick (&#96;)</b></div></div><picture class="flow"><source media="(max-width: 680px)" srcset="docs/rewind-drive-mobile.svg"><img src="docs/rewind-drive.svg" alt="Drive 25 seconds, hold the shoulders together and release to resume."></picture><p>Press the two shoulders within a quarter second of each other. Start with a short hold. At <strong>Start of rewind</strong>, release when you’re ready. To use the item wheel, hold L1 by itself first. The backtick key replaces Page Down in this build.</p>
+ <aside><strong>Keep saving normally.</strong> Traffic can bounce, stop or disappear. The game can keep changes to dialogue, relationships, criminal history, story events and completed deaths.</aside>
+ <details><summary>Optional quicker hold when injured</summary><p>While still alive in free roam, you can shorten the hold from 0.3 to 0.1 seconds during the low-health warning. <a href="OPTIONS.md">See the setting and backup steps.</a></p></details></section>
+ <section id="music"><h2>Want your music to rewind too?</h2><p>Rewind works on its own. Add <strong>Vice Air Radio R5.5 Preview</strong> for the pause settings, supported song recovery and Nina’s reactions. Skip the 5.2 radio add-on with this pair.</p>
+ <p>Try a seekable track that has been playing for 25 seconds. The player can return to an earlier spot in the same song. A live stream, a track change or too little history can prevent a seek.</p></section>
+ <section id="restore"><h2>Restore the previous version</h2><p>Close the game and launcher. Move the new Rewind.asi outside the active folder. Put back the plug-in you saved and restore any settings you changed. Leave the radio and game saves in place.</p></section><footer><a href="#top">Back to top</a><a href="START%20HERE.txt">Plain text</a><a href="CHANGES.md">Changes</a><a href="BUILD.md">Build</a><a href="https://github.com/Wilnox23/Tenet-VI">Tenet-VI ↗</a><a href="CREDITS.md">Credits</a><a href="LICENSE">License</a><a href="https://github.com/jon2281/Vice-Rewind-Source">Project on GitHub ↗</a></footer></main></body></html>

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="430" viewBox="0 0 1280 430" role="img" aria-labelledby="title">
-<title id="title">Vice Rewind • Preview 5.2</title>
+<title id="title">Vice Rewind • Preview 5.3</title>
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#291448" stop-opacity="1"/><stop offset="0.42" stop-color="#9d2971" stop-opacity="1"/><stop offset="0.72" stop-color="#ff5d7e" stop-opacity="1"/><stop offset="1" stop-color="#ffbd76" stop-opacity="1"/></linearGradient>
 <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff9bf" stop-opacity="1"/><stop offset="0.52" stop-color="#ffb955" stop-opacity="1"/><stop offset="1" stop-color="#ff5d63" stop-opacity="1"/></linearGradient>
 <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#963772" stop-opacity="1"/><stop offset="1" stop-color="#261e53" stop-opacity="1"/></linearGradient>
@@ -760,7 +760,7 @@
 <circle cx="31" cy="31" r="31" fill="#ffe378"/>
 <path d="M9 31L28 18V44ZM28 31L47 18V44Z" fill="#100d2c" />
 </g>
-<text x="134" y="102" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#ffe378" letter-spacing="3.6">STORY MODE    /    PREVIEW 5.2</text>
+<text x="134" y="102" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="700" fill="#ffe378" letter-spacing="3.6">STORY MODE    /    PREVIEW 5.3</text>
 <text x="50" y="222" font-family="Arial, Helvetica, sans-serif" font-size="97" font-weight="700" fill="#fff6ec" letter-spacing="-4.2">Vice Rewind</text>
 <text x="58" y="277" font-family="Arial, Helvetica, sans-serif" font-size="33" font-weight="400" fill="#fff6ec" >Take back the last 15 seconds.</text>
 <rect x="59" y="338" width="91" height="5" rx="2" fill="url(#neon)" />

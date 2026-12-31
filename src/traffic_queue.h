@@ -20,25 +20,34 @@ struct Retry {
 struct Queue {
     unsigned pending = 0, failures = 0, consecutive = 0, retries = 0, recovered = 0;
     double after = 0;
-    bool open(double t) const { return t >= after && failures + pending < 12; }
+    // Successful restores earn a small, bounded reserve for mixed traffic.
+    // A completely failing queue still stops at 12. Four consecutive
+    // failures still impose a cooldown. Never increase simultaneous jobs.
+    unsigned successes = 0, blocked = 0;
+    unsigned limit() const { return 12u + (successes>=48 ? 8u : successes/6u); }
+    bool open(double t) const {
+        return t >= after && failures + pending < limit() && pending < (blocked>=8 ? 1u : 4u);
+    }
     void begin(const Retry& item) {
         ++pending;
         if (item.after) ++retries;
     }
     // Only call on the originating round, after the SDK may have yielded.
-    bool finish(Retry& item, bool ok, double t) {
+    bool finish(Retry& item, bool ok, double t, bool retryable = true) {
         --pending;
         if (ok) {
-            consecutive = 0;
+            ++successes;
+            blocked = consecutive = 0;
             if (item.after) ++recovered;
             return false;
         }
         ++failures;
+        ++blocked;
         if (++consecutive == 4) {
-            after = t + 0.5;
+            after = t + (blocked >= 8 ? 1.0 : 0.5);
             consecutive = 0;
         }
-        return failures < 12 && item.defer(t);
+        return retryable && failures < limit() && item.defer(t);
     }
 };
 
