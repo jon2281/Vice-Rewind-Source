@@ -14,7 +14,7 @@ Hold the two shoulders together on a native DualSense, use Xbox LB + RB or hold 
 
 We’re testing an optional **Auto rewind** setting for free roam. Pick **Off** (the default), **1%**, **2%** or **3%** under **Pause → Rewind Settings**. If a hit leaves you alive at or below your chosen limit, Last Chance will look for a healthier moment about three seconds back, or up to five seconds back if needed.
 
-We’ll check that it stays out of missions, menus and cutscenes, that it won’t loop after a hit and that manual controls still work. A hit that goes straight to zero can get through. Last Chance cannot undo a completed death.
+The simulated checks covered missions, menus, cutscenes, repeated hits and manual control. In-game testing is still ahead. A hit that goes straight to zero can get through. Last Chance cannot undo a completed death.
 
 ## What we checked
 
@@ -34,4 +34,6 @@ We’ll check that it stays out of missions, menus and cutscenes, that it won’
 
 ## Test setup
 
-The development drive used offline Story Mode with Vodka Continued 1.1.4 Legacy and VISE 1.2.1. We checked the VISE 1.2.2 update offline. A clean-PC test and an in-game 1.2.2 run are still open.
+We drove in offline Story Mode with Vodka Continued 1.1.4 Legacy and VISE 1.2.1. The release passed offline checks with VISE 1.2.2. A clean Windows install and more in-game checks are still open.
+
+**VISE 1.2.5** · A separate Vice Air build passed offline checks for both pause menus. We still need an in-game check. The [menu guide](https://github.com/jon2281/GTA-6-Custom-Radio-Station/blob/vice-air/docs/pause-row.md) covers the public radio. Manual rewind works independently of the optional radio menu.

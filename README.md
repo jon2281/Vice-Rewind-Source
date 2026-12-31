@@ -6,7 +6,7 @@
   <a href="https://github.com/jon2281/Vice-Rewind/releases/download/v5.3/Vice-Rewind-5.3-Windows-x64.zip"><strong>Download 5.3 for Windows x64</strong></a>
   &nbsp; <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3"><img alt="Downloads of the 5.3 Windows ZIP" src="https://raw.githubusercontent.com/jon2281/Vice-Rewind/download-counts/windows.svg" align="absmiddle"></a>
 </p>
-<p align="center"><a href="#first-rewind">Setup</a> · <a href="NEXT.md">What changed and what’s next</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3">Release notes</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/download/v5.3/Vice-Rewind-5.3-SHA256SUMS.txt">SHA-256</a> · <a href="CREDITS.md">Credits</a></p>
+<p align="center"><a href="#first-rewind">Setup</a> · <a href="NEXT.md">Roadmap</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3">Release notes</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases">All versions</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/download/v5.3/Vice-Rewind-5.3-SHA256SUMS.txt">SHA-256</a> · <a href="CREDITS.md">Credits</a></p>
 
 Based on [Tenet-VI by Wilnox23](https://github.com/Wilnox23/Tenet-VI/tree/v0.8.7). [Credits and licenses](CREDITS.md) · [GPL v3](LICENSE)
 
@@ -37,13 +37,13 @@ Vice Rewind works on its own. Add [Vice Air Radio R5.5](https://github.com/jon22
 <details>
 <summary><strong>Faster rewind at low health and how to go back</strong></summary>
 
-An optional switch shortens the hold while you are still alive and the low-health warning is active in free roam. [See the option and backup steps](OPTIONS.md).
+**Will it rewind automatically at low health?** In 5.3 you still press the buttons. [Faster hold](OPTIONS.md) shortens the wait from 0.3 to 0.1 seconds during a free-roam warning. [Last Chance](NEXT.md#next-private-test--last-chance) is a private experiment.
 
 To roll back, close GTA and the launcher, move the new **Rewind.asi** out of the active folder and restore your backed-up copy. Leave your radio and saves in place.
 
 </details>
 
-[Build from source](BUILD.md) · [What changed](CHANGES.md) · [Report a problem](https://github.com/jon2281/Vice-Rewind/issues) · [Release history](https://github.com/jon2281/Vice-Rewind/releases)
+[Build from source](BUILD.md) · [What changed](CHANGES.md) · [Report a problem](https://github.com/jon2281/Vice-Rewind/issues)
 
 ---
 
