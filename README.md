@@ -6,7 +6,7 @@
   <a href="https://github.com/jon2281/Vice-Rewind/releases/download/v5.3/Vice-Rewind-5.3-Windows-x64.zip"><strong>Download 5.3 for Windows x64</strong></a>
   &nbsp; <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3"><img alt="Downloads of the 5.3 Windows ZIP" src="https://raw.githubusercontent.com/jon2281/Vice-Rewind/download-counts/windows.svg" align="absmiddle"></a>
 </p>
-<p align="center"><a href="#first-rewind">Setup</a> · <a href="NEXT.md">Roadmap</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3">Release notes</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases">All versions</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/download/v5.3/Vice-Rewind-5.3-SHA256SUMS.txt">SHA-256</a> · <a href="CREDITS.md">Credits</a></p>
+<p align="center"><a href="#first-rewind">Setup</a> · <a href="NEXT.md">Roadmap</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3">Release notes</a> · <a href="https://gta6-mods.fr/en/vice-rewind/">GTA6-Mods.fr</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases">All versions</a> · <a href="https://github.com/jon2281/Vice-Rewind/releases/download/v5.3/Vice-Rewind-5.3-SHA256SUMS.txt">SHA-256</a> · <a href="CREDITS.md">Credits</a></p>
 
 Based on [Tenet-VI by Wilnox23](https://github.com/Wilnox23/Tenet-VI/tree/v0.8.7). [Credits and licenses](CREDITS.md) · [GPL v3](LICENSE)
 
