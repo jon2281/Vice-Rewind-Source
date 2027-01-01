@@ -13,7 +13,7 @@
 <g transform="translate(0 1)" fill="none" stroke="#f5b475" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="m15 5-13 12 13 12zM31 5 18 17l13 12z"/></g>
 <text x="46" y="23" font-weight="700" font-family="Consolas,monospace" font-size="16" letter-spacing="1.6" fill="#f5b475">02  REWIND</text>
 <text x="0" y="75" font-weight="700" font-size="25" fill="#fafaff">Hold both</text>
-<text x="0" y="109" font-size="18" fill="#ced2eb">LB + RB on Xbox<tspan x="0" dy="25">L1 + R1 on PS5</tspan></text></g>
+<text x="0" y="109" font-size="18" fill="#ced2eb">LB + RB on Xbox<tspan x="0" dy="25">L1 + R1 on PS4 / PS5</tspan></text></g>
 <path d="M590 26v150" stroke="#c9d1ee" opacity=".15"/>
 <g transform="translate(616 27)">
 <g transform="translate(0 1)" fill="none" stroke="#7edcfa" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><circle cx="17" cy="17" r="15"/><path d="m13 10 11 7-11 7z"/></g>

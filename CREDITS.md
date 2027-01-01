@@ -17,6 +17,10 @@ Thanks also to the VISE Menu contributors for documenting character temperament.
 
 ## Input and optional radio support
 
-The native DualSense reader uses the report layouts described by [kunaiss and the GTA6 Custom Radio contributors](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v2.0.0/src/ds_pad.cpp). Thanks to the upstream authors for their PlayStation support. Vice Rewind uses a separate read-only implementation for the two shoulders.
+The native Sony input reader uses the report layouts described by [kunaiss and the GTA6 Custom Radio contributors](https://github.com/kunaiss/GTA-6-Custom-Radio-Station/blob/v2.0.0/src/ds_pad.cpp). Thanks to the upstream authors for their PlayStation support. Vice Rewind uses a separate read-only implementation for the two shoulders.
 
 [Vice Air Radio](https://github.com/jon2281/GTA-6-Custom-Radio-Station) is a separate companion, built on [GTA6-FM](https://github.com/mastersword64/GTA6-FM) by mastersword64 and [GTA6 Custom Radio](https://github.com/kunaiss/GTA-6-Custom-Radio-Station) by kunaiss and contributors. Install it separately for music synchronization. This archive does not bundle a radio plug-in.
+
+## Vice Rewind 5.3.1 · January 1, 2027
+
+jon2281 adapted the shoulder reader for DualShock 4. Thanks to OkinawaGaijin for reporting the wired L1 + R1 problem. The included source and optional local tester are covered by the project’s GPL v3 license. We checked the controller report formats against the [Linux PlayStation driver](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c) and [SDL PS4 support](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps4.c).

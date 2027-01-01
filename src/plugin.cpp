@@ -186,7 +186,7 @@ std::atomic<bool> g_key{false};
 vice_input::Press keyboardPress;
 vice_input::LastDevice lastDevice;
 vice_ds::Chord g_dsChord;
-bool g_dsConnected=false, g_dsHeld=false, g_dsLast=false, g_dsActions=false;
+bool g_ps4Hold=false, g_dsConnected=false, g_dsHeld=false, g_dsLast=false, g_dsActions=false;
 Timeline g_timeline;
 std::deque<Moment> g_moments;
 std::deque<Loadout> g_loadout;
@@ -2562,12 +2562,19 @@ bool buttonsHeld(double dt) {
     const auto stamp=GetTickCount64();
     const auto ds=vice_ds::poll(stamp);
     static vice_ds::Tick lastReadyLog=0;
+    static bool warned=false;
+    if (vice_ds::ps4Unavailable() && !warned) {
+        logLine("Rewind: DualShock 4 detected but no compatible shared input. Check USB or exclusive controller access.");
+        warned=true;
+    }
     if (ds.valid && !g_dsConnected && (!lastReadyLog || stamp-lastReadyLog>=5000)) {
-        logLine("Rewind: DualSense read-only input ready, native L1 + R1");
+        logLine(vice_ds::isPS4(ds.pad) ? "Rewind: DualShock 4 read-only input ready, native L1 + R1" :
+                                        "Rewind: DualSense read-only input ready, native L1 + R1");
         lastReadyLog=stamp;
     }
     if (!ds.valid && g_dsConnected && g_dsHeld)
-        logLine("Rewind: DualSense signal lost, releasing hold");
+        logLine(g_ps4Hold ? "Rewind: DualShock 4 signal lost, releasing hold" :
+                            "Rewind: DualSense signal lost, releasing hold");
     g_dsConnected=ds.valid;
     LASTINPUTINFO kbm{sizeof kbm,0};
     GetLastInputInfo(&kbm);
@@ -2602,6 +2609,7 @@ bool buttonsHeld(double dt) {
     pairWasDown=ds.bits==vice_ds::Both;
     if (ps.mask && g_dsActions) maskShoulderActions();
     if (ps.started) {
+        g_ps4Hold=vice_ds::isPS4(ds.pad);
         g_comboAt=g_clock-static_cast<double>(ps.leadMs)*0.001;
         logLine(g_dsActions ? "Rewind: native L1 + R1 paired, wheel actions held" :
                               "Rewind: native L1 + R1 paired, action mask unavailable");
@@ -2648,8 +2656,8 @@ void scriptMain() {
     g_stats = stats::install(g_module);
     vice_recovery::initialize();
     seatNativeChecks = seatChecksSupported();
-    logLine(seatNativeChecks ? "Rewind: 5.3, native DualSense, seat follow-up ready" :
-        "Rewind: 5.3, native DualSense, seat follow-up disabled (unsupported checks)");
+    logLine(seatNativeChecks ? "Rewind: 5.3.1, native PS4/PS5, seat follow-up ready" :
+        "Rewind: 5.3.1, native PS4/PS5, seat follow-up disabled (unsupported checks)");
     logLine(CarRequest::available() ? "Rewind: VISE tracked traffic available, pedestrian recovery enabled" :
         "Rewind: standard traffic fallback, pedestrian recovery enabled");
     g_dsActions = nativeExists(0xF863094301664992ull)!=FALSE;
@@ -2724,7 +2732,8 @@ void scriptMain() {
             if(!held && g_rescue.show(g_clock))
                 drawText(vice_input::injury(lastDevice.keyboard,g_dsLast),0.5f,0.14f,0.027f,0xFFFFFFFF,1);
             if (!held || g_clock - oldest() < 0.2) continue;
-            logLine(g_key ? "Rewind: Backtick held" : (g_dsHeld ? "Rewind: DualSense L1 + R1 held" :
+            logLine(g_key ? "Rewind: Backtick held" : (g_dsHeld ? (g_ps4Hold ? "Rewind: DualShock 4 L1 + R1 held" :
+                                                                   "Rewind: DualSense L1 + R1 held") :
                     "Rewind: controller hold"));
             startRewind();
             cursor = g_clock;

@@ -8,29 +8,85 @@
 #include <initializer_list>
 using namespace vice_ds;
 int main(){
-    assert(supported(0x054c,0x0ce6,1,5) && supported(0x054c,0x0df2,1,5));
-    assert(!supported(0x045e,0x0ce6,1,5) && !supported(0x054c,0x0ce6,1,6));
-    assert(!supported(0x054c,0x09cc,1,5) && !supported(0x054c,0x0ce6,12,5));
-    unsigned char data[78]{};
-    assert(!decode(nullptr,64).valid && !decode(data,0).valid);
-    assert(!decode(data,64).valid);
-    for (const auto sample:{0u,Left,Right,Both}){
-        for (unsigned extra=0;extra<256;extra+=4){
-            const auto val=static_cast<unsigned char>(sample|extra);
-            memset(data,0xff,sizeof data);
-            data[0]=1; data[9]=val;
-            assert(decode(data,64).valid && decode(data,64).bits==sample);
-            assert(!decode(data,63).valid);
-            data[6]=val;
-            assert(decode(data,10).valid && decode(data,10).bits==sample);
-            assert(decode(data,78).valid && decode(data,78).bits==sample);
-            assert(!decode(data,9).valid);
-            data[0]=0x31; data[10]=val;
-            assert(decode(data,78).valid && decode(data,78).bits==sample);
-            assert(!decode(data,64).valid);
+    assert(identify(0x054c,0x09cc,1,5)==Pad::ds4 && identify(0x054c,0x05c4,1,5)==Pad::ds4);
+    assert(identify(0x054c,0x0ba0,1,5)==Pad::adapter);
+    assert(identify(0x054c,0x0ce6,1,5)==Pad::ds5 && identify(0x054c,0x0df2,1,5)==Pad::ds5);
+    for (const unsigned pid:{0x05c4u,0x09ccu,0x0ba0u,0x0ce6u,0x0df2u}) {
+        assert(!supported(0x045e,pid,1,5) && !supported(0x054c,pid,1,6));
+        assert(!supported(0x054c,pid,12,5) && !supported(0x054c,pid,1,4));
+    }
+    assert(!supported(0x054c,0x9999,1,5));
+    unsigned char data[80]{};
+    for (auto p:{Pad::ds4,Pad::adapter,Pad::ds5,Pad::none}) {
+        assert(!decode(p,nullptr,64).valid);
+        for(unsigned n=0;n<=sizeof data;++n) {
+            for(unsigned id=0;id<256;++id) {
+                data[0]=static_cast<unsigned char>(id);
+                data[1]=0x80;
+                bool usb=n==64 && id==1;
+                bool compact=(n==10 || n==78) && id==1;
+                bool extended=n==78 && ((p==Pad::ds4 && id==0x11) || (p==Pad::ds5 && id==0x31));
+                const bool ok=(p==Pad::adapter) ? usb : p!=Pad::none && (usb || compact || extended);
+                assert(decode(p,data,n).valid==ok);
+            }
         }
     }
-    std::puts("PASS DualSense and Edge filter, 1024 report cases and malformed input");
+    std::puts("PASS Sony identity, gamepad collections, null and 82944 report ID/length combinations");
+    for(unsigned byte=0;byte<256;++byte) {
+        const auto val=static_cast<unsigned char>(byte);
+        const auto opposite=static_cast<unsigned char>(val^Both);
+        for(auto p:{Pad::ds4,Pad::ds5,Pad::adapter}) {
+            const auto check=[&](unsigned n) {
+                const auto sample=decode(p,data,n);
+                assert(sample.valid && sample.pad==p && sample.bits==(val&Both));
+            };
+            memset(data,0xff,sizeof data);
+            data[0]=1; data[31]=0;
+            data[6]=isPS4(p)?val:opposite;
+            data[9]=isPS4(p)?opposite:val;
+            check(64);
+            if (p==Pad::adapter) {
+                data[31]=4;
+                assert(!decode(p,data,64).valid);
+                continue;
+            }
+            data[6]=val;
+            check(10); check(78);
+            data[0]=isPS4(p)?0x11:0x31;
+            data[8]=isPS4(p)?val:opposite;
+            data[10]=isPS4(p)?opposite:val;
+            check(78);
+            if (p==Pad::ds4) {
+                data[1]=0;
+                assert(!decode(p,data,78).valid);
+            }
+        }
+    }
+    std::puts("PASS 2304 button layouts, opposing trigger values, idle dongle and invalid Bluetooth header");
+    {
+        Selection select;
+        Samples s{};
+        auto sample=[&](unsigned a,unsigned b) {
+            s[0]={true,a,Pad::ds5}; s[1]={true,b,Pad::ds4};
+            return select.pick(s);
+        };
+        assert(sample(0,Both).bits==0); // second controller arrived while held
+        assert(sample(0,0).valid);
+        assert(sample(Left,Right).bits==Left); // no cross-pad pairing
+        assert(sample(0,Both).bits==0 && sample(0,Both).bits==0);
+        assert(!sample(0,0).bits);
+        assert(sample(0,Right).pad==Pad::ds4);
+        assert(sample(Both,Both).pad==Pad::ds4);
+        assert(sample(Both,Left).bits==Left);
+        assert(sample(Both,0).bits==0 && sample(Both,0).bits==0);
+        assert(sample(0,0).valid && sample(Both,Both).pad==Pad::ds5);
+        s[0]={};
+        assert(!select.pick(s).valid); // unplug owner, no handoff
+        assert(!sample(Both,Both).valid);
+        assert(sample(0,0).valid && sample(0,Both).pad==Pad::ds4);
+        assert(!sample(0,0).bits);
+    }
+    std::puts("PASS multi-controller ownership, split shoulders, mirrored release and disconnect");
     Recent recent;
     assert(!recent.read(10).valid);
     recent.push({true,Both},1000);
@@ -106,5 +162,5 @@ int main(){
     assert(std::strstr(injury(false,true),"L1 + R1"));
     assert(std::strstr(injury(false,false),"LB + RB"));
     assert(std::strstr(boundary(true,true),"Backtick"));
-    std::puts("PASS normal and low-health holds at 24-240 FPS, PS5 / Xbox / keyboard hints");
+    std::puts("PASS normal and low-health holds at 24-240 FPS, PS4 / PS5 / Xbox / keyboard hints");
 }

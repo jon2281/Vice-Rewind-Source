@@ -1,4 +1,4 @@
-VICE REWIND    /    5.3    /    WINDOWS x64
+VICE REWIND    /    5.3.1    /    WINDOWS x64
 Based on Tenet-VI by Wilnox23. Open First drive.html for pictures.
 
 INSTALL OR UPDATE
@@ -15,18 +15,27 @@ YOUR FIRST REWIND
 
 Drive in free roam for 25 seconds. Hold a control below for a few seconds.
 
-   PS5 DualSense     L1 + R1 together     Press within a quarter second.
+   PS4 DualShock 4   L1 + R1 together     Press within a quarter second.
+   PS5 DualSense     L1 + R1 together
    Xbox              LB + RB together
    Keyboard          Backtick (`)         Previously Page Down in 5.2.
 
 Release to resume. At Start of rewind, let go when ready. The buffer holds
 up to 15 seconds. For normal item-wheel paging, hold L1 first, then use R1.
 
+PS4 CONTROLLERS
+
+Release both buttons first, then press them together for about a second.
+Try the backtick key if the controller does nothing. Both wired PS4 report
+formats passed offline checks. A virtual DualShock 4 started two rewinds
+in the simulator. Testing a physical PS4 controller in Tequila is pending.
+You can use the controller directly without installing a remapper.
+
 MUSIC AND SETTINGS
 
 Vice Rewind works alone. The optional Vice Air Radio R5.5 adds its
 Rewind Settings pause page, scene coordination, same-song music recovery
-and Nina reactions. Pair 5.3 with R5.5. Skip the older 5.2
+and Nina reactions. Pair 5.3.1 with R5.5. Skip the older 5.2
 radio add-on with R5.5.
 
 Use free roam first. A completed death, story flag, conversation, criminal

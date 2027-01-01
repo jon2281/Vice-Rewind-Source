@@ -1,22 +1,22 @@
-# Vice Rewind 5.3
+# Vice Rewind 5.3.1
 
 Vice Rewind is a fork of [Tenet-VI by Wilnox23](https://github.com/Wilnox23/Tenet-VI). See [the guide](README.md), [what changed](CHANGES.md), [building and testing](BUILD.md) and [credits](CREDITS.md).
 
 Use the single `plugins/Rewind.asi` from the archive. The SDK, test simulator and source stay outside your game. Rewind stores up to 15 seconds of recent play. Start with free roam. Its history covers selected parts of the world, so a rewind may leave events, dialogue or vehicles changed. Save normally.
 
-## Does 5.3 rewind automatically?
+## Does 5.3.1 rewind automatically?
 
 **No. You start every rewind.** The optional setting changes the controller hold time. The rewind speed and 15-second history stay the same.
 
 | During a free-roam warning | How to start |
 | --- | --- |
-| Standard | Hold **L1 + R1** on DualSense or **LB + RB** on Xbox for 0.3 seconds. |
+| Standard | Hold **L1 + R1** on DualShock 4 or DualSense or **LB + RB** on Xbox for 0.3 seconds. |
 | Faster hold | Hold both shoulders for 0.1 seconds. |
 | Keyboard | Hold **backtick (&#96;)**. It starts immediately with either setting. |
 
 Keep holding to go farther back. Release to resume. You must still be alive. The low-health warning can last two seconds after a big hit. Gradual damage may never trigger it. You can always try a normal manual hold before you die.
 
-[Last Chance](NEXT.md#next-private-test--last-chance) is an optional automatic rewind experiment in a private test build. No setting in the 5.3 download enables it.
+[Last Chance](NEXT.md#next-private-test--last-chance) is an optional automatic rewind experiment in a private test build. No setting in the 5.3.1 download enables it.
 
 ## Faster hold when injured
 

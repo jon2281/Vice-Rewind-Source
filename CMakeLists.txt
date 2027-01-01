@@ -147,3 +147,9 @@ target_link_libraries(dualsense_probe PRIVATE hid user32)
 add_executable(dualsense_test src/dualsense_test.cpp)
 target_compile_options(dualsense_test PRIVATE /W4 /WX /utf-8 /UNDEBUG)
 add_test(NAME dualsense COMMAND dualsense_test)
+
+# Optional standalone input test. Never loaded by the game.
+add_executable(sony_check EXCLUDE_FROM_ALL src/sony_check.cpp src/dualsense.cpp)
+target_compile_options(sony_check PRIVATE /W4 /WX /utf-8)
+target_compile_definitions(sony_check PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN VICE_REWIND_PAD_CHECK)
+target_link_libraries(sony_check PRIVATE hid user32)
