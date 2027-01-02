@@ -9,7 +9,7 @@
 <rect width="1080" height="344" rx="24" fill="url(#sky)"/>
 <rect x="1" y="1" width="1078" height="342" rx="23" stroke="#fff" stroke-opacity=".12" fill="none"/>
 <g font-family="Arial,Helvetica,sans-serif" fill="#faf7ff" font-weight="700">
-<text x="40" y="54" font-size="19" letter-spacing="3.5" fill="#ffdf7b">VICE REWIND    /    5.3.1</text>
+<text x="40" y="54" font-size="19" letter-spacing="3.5" fill="#ffdf7b">VICE REWIND    /    5.3.2</text>
 <text x="38" y="115" font-size="47" letter-spacing="-1.8">Hold to rewind</text>
 
 <g font-size="25" fill="#e1ddf1" font-weight="400">

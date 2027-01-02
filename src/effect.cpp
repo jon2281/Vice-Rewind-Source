@@ -1,5 +1,7 @@
 #include "main.h"
 #include "natives.h"
+#include "vehicle_trail.h"
+#include "support_ring.hpp"
 
 #include "effect.h"
 #include "scene_guard.h"
@@ -695,38 +697,7 @@ void removeCopy(Copy& c) {
     c = {};
 }
 
-// The same car with the same parts, once the player has settled in it. One at a time: each costs the game a little.
-void keepCars(Ped me, double t) {
-    static Entity in{};
-    static double since = 0, again = 0;
-    const Entity car = PED::IS_PED_IN_ANY_VEHICLE(me, FALSE, FALSE, FALSE) ? PED::GET_VEHICLE_PED_IS_USING(me, FALSE) : Entity{};
-    if (!(car == in)) in = car, since = t;
-    if (t - since < 2 || t < again) return;
-    if (!(car == g_carOf)) {
-        for (Copy& c : g_cars) if (c.age >= 0) return;  // still fading
-        for (Copy& c : g_cars) removeCopy(c);
-        g_carOf = car, g_carSize = car.valid() ? sizeOf(car) : Size{};
-    }
-    if (!car.valid() || !ENTITY::DOES_ENTITY_EXIST(car) || world::railSpeed(car) || !g_carSize.ok) return;
-    for (int i = 0; i < std::min(g_set.copies, kMostCars); i++) {
-        Copy& c = g_cars[i];
-        if (c.ped.valid() && ENTITY::DOES_ENTITY_EXIST(c.ped)) continue;
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, TRUE);
-        Vehicle made{};
-        if (!spawnVehicle(vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, car), Vector3{at.x, at.y, at.z - 40}, 0, &made) || !made.valid()) {
-            logLine("Rewind: the effect could not make a copy of the car");
-            again = t + 10;
-            return;
-        }
-        c = {};
-        c.ped = made;
-        ENTITY::SET_ENTITY_COLLISION(made, FALSE, FALSE, FALSE);
-        ENTITY::FREEZE_ENTITY_POSITION(made, TRUE);
-        ENTITY::SET_ENTITY_INVINCIBLE(made, TRUE);
-        world::dress(made, world::partsOf(car));
-        return;
-    }
-}
+#include "trail_pool.inc"
 
 // Making a ped waits for the game: in a script of its own, so that the recording goes on. They then wait, unseen.
 void keepCopies() {
@@ -734,6 +705,9 @@ void keepCopies() {
     double again = 0;
     for (;; WAIT(250)) {
         if (vice_scene::blocked()) continue;
+        // A separate script can begin before the main hook registers.
+        // Check each pass. No spawn attempts while rendering is unavailable.
+        if (!allowPool(g_set.kind,g_present,g_set.copies)) continue;
         const Ped me = PLAYER::PLAYER_PED_ID();
         const double t = GetTickCount64() / 1000.0;
         if (!g_running && g_set.kind == Kind::Sandevistan && me.valid() && !ENTITY::IS_ENTITY_DEAD(me)) keepCars(me, t);
@@ -843,7 +817,8 @@ void install(HMODULE module) {
     g_file = g_file.substr(0, g_file.find_last_of(L"\\/") + 1) + L"Rewind-effet.txt";
     load();
     g_present = presentRegister(onPresent, nullptr);
-    if (!g_present) logLine("Rewind: the effect's drawing is OFF, no way into the frame");
+    if (g_present<=0 && g_set.kind==Kind::Sandevistan)
+        logLine("Rewind: basic overlay, no visual copies because the renderer is unavailable");
 }
 
 void uninstall() {
@@ -866,7 +841,7 @@ void uninstall() {
     }
     for (Copy& c : g_copies) removeCopy(c);
     for (Copy& c : g_cars) removeCopy(c);
-    g_carOf = {};
+    g_carOf = {}; g_visit = {}; g_carSize = {};
 }
 
 void begin() {
@@ -892,7 +867,7 @@ void end() {
     g_told = {};
 }
 void seeFrom(const Vector3& pos, const Vector3& rot, float fov) { g_lens = Lens{pos, rot, fov}; }
-Kind kind() { return g_set.kind; }
+Kind kind() { return effectiveKind(g_set.kind,g_present); }
 
 bool owns(const Entity& e) {
     for (const Copy& c : g_copies) if (c.ped.valid() && c.ped == e) return true;
@@ -941,7 +916,8 @@ static void paintCopy(const Copy& c, float* colour) {
 }
 
 void frame(Ped player, const State* then, const State* car, double dt) {
-    const bool on = g_set.kind == Kind::Sandevistan;
+    if (g_present<=0) { g_lens.reset(); return; }
+    const bool on = kind() == Kind::Sandevistan;
     const float goal = on && then ? 1.0f : 0.0f, step = static_cast<float>(dt) * 1.5f;
     g_world += std::clamp(goal - g_world, -step, step);
     if (on && then && !then->vehicle.valid() && then->pose && (!g_placed || distance(then->pos, g_last) >= g_set.spacing)) {
@@ -950,7 +926,7 @@ void frame(Ped player, const State* then, const State* car, double dt) {
     }
     const Entity seat = then ? then->vehicle : PED::IS_PED_IN_ANY_VEHICLE(player, FALSE, FALSE, FALSE) ? PED::GET_VEHICLE_PED_IS_USING(player, FALSE) : Entity{};
     const Size size = seat.valid() && ENTITY::DOES_ENTITY_EXIST(seat) ? sizeOf(seat) : Size{};
-    if (on && then && car && size.ok && seat == g_carOf) {
+    if (on && then && car && size.ok && seat == g_carOf && g_carSize.ok && vice_trail::road(g_visit.type) && !g_visit.interrupted) {
         // Far enough apart never to be one inside the other, and at speed so that the last goes as the next one comes.
         const int count = std::min(g_set.copies, kMostCars);
         const float life = g_set.life * 1.5f, length = size.high.y - size.low.y, fast = std::sqrt(car->vel.x * car->vel.x + car->vel.y * car->vel.y + car->vel.z * car->vel.z);

@@ -12,6 +12,8 @@
 #include "effect.h"
 #include "explosions.h"
 #include "natives.h"
+#include "vehicle_trail.h"
+#include "support_ring.hpp"
 #include "particles.h"
 #include "poses.h"
 #include "stats.h"
@@ -1342,6 +1344,8 @@ void findReborn() {
         if (last.dead || last.rails) continue;
         const auto close = Timeline::closeTo(it->second, me->second, kRoad);
         if (!close) continue;
+        // Only rebuild missing road traffic. Live aircraft and boats keep their own recorded tracks.
+        if (!vice_trail::road(vice_trail::vehicleType(look.model))) continue;
         Reborn r;
         r.track = &it->second, r.was = e, r.from = close->first, r.to = close->second;
         // Its engine ran or it was moving, so somebody drove it, seen or not.
@@ -2067,6 +2071,7 @@ vice_recovery::Boundary playerBoundary(Ped p){
 }
 bool playerUnavailable(Ped p){return playerBoundary(p)!=vice_recovery::Boundary::clear;}
 void finishRewind(double cursor) {
+    va_support::note(va_support::Event::release,static_cast<unsigned>(std::clamp(g_clock-cursor,0.,16.)*1000.0+.5));
     std::vector<std::pair<Active*, State>> there;
     std::vector<Entity> removeProj;
     int mounted = 0, doors = 0, sent = 0, notYet = 0;
@@ -2171,6 +2176,8 @@ void finishRewind(double cursor) {
         "Rewind: voice flags at start %u, target %d, crossed %u",
         voiceWindow.start,voiceWindow.targetKnown ? static_cast<int>(voiceWindow.target) : -1,voiceWindow.crossed);
     logLine(voiceReport);
+    if(lost)va_support::note(va_support::Event::miss,static_cast<unsigned>(lost));
+    if(g_traffic.steps)va_support::note(va_support::Event::steps,g_traffic.steps);
     letGo(g_clock - cursor);  // Same duration as Tenet's end log. Release before the first WAIT.
     WAIT(0);  // a frozen entity takes no speed: let the game thaw them first
     const bool protectedScene=sceneBlocked();
@@ -2446,6 +2453,7 @@ void drawOverlay(double cursor, double start) {
 
 // The copies of tasks are the game's memory: they go back while it still listens.
 void unload() {
+    va_support::stop();
     vice_ds::close();
     seatFollow.clear();
     CarRequest::shutdown();
@@ -2646,6 +2654,8 @@ bool buttonsHeld(double dt) {
 }
 
 void scriptMain() {
+    va_support::start(2);
+    va_support::note(va_support::Event::rewind);
     logLine(g_viceAir.open() ? "Rewind: Vice Air v1 timing ready" : "Rewind: Vice Air timing unavailable");
     g_bones = poses::install(g_module);
     g_smoke = particles::install(g_module);
@@ -2656,8 +2666,8 @@ void scriptMain() {
     g_stats = stats::install(g_module);
     vice_recovery::initialize();
     seatNativeChecks = seatChecksSupported();
-    logLine(seatNativeChecks ? "Rewind: 5.3.1, native PS4/PS5, seat follow-up ready" :
-        "Rewind: 5.3.1, native PS4/PS5, seat follow-up disabled (unsupported checks)");
+    logLine(seatNativeChecks ? "Rewind: 5.3.2, road trails, native PS4/PS5, seat follow-up ready" :
+        "Rewind: 5.3.2, road trails, native PS4/PS5, seat follow-up disabled (unsupported checks)");
     logLine(CarRequest::available() ? "Rewind: VISE tracked traffic available, pedestrian recovery enabled" :
         "Rewind: standard traffic fallback, pedestrian recovery enabled");
     g_dsActions = nativeExists(0xF863094301664992ull)!=FALSE;
@@ -2669,7 +2679,7 @@ void scriptMain() {
              g_audio ? "on" : "OFF", g_stats ? "on" : "OFF", law ? "on" : "OFF", dress ? "on" : "OFF");
     logLine(line);
     double last = now(), cursor = 0, gaveBack = 0;
-    vice_voice::PressHint blockedPress;
+    vice_voice::PressHint blockedPress,sonyBlocked;
     for (;; WAIT(0)) {
         const double t = now(), dt = std::min(t - last, 0.1);
         last = t;
@@ -2677,12 +2687,20 @@ void scriptMain() {
             // Read-only hint. Do not mask controls or arm a press across a scene.
             VhPad pad={};
             getPadState(&pad);
-            if(blockedPress.step(g_key,(pad.buttons&kLeftShoulder)!=0,(pad.buttons&kRightShoulder)!=0,dt,kTogether,kHoldSeconds))
-                logLine("Rewind: controls pressed during protected interval");
-            if(blockedPress.shown) drawText("Rewind unavailable here",0.5f,0.14f,0.027f,0xFFFFFFFF,1);
+            const auto ds=vice_ds::poll(GetTickCount64());
+            const bool wasVisible=blockedPress.shown||sonyBlocked.shown;
+            blockedPress.step(g_key,(pad.buttons&kLeftShoulder)!=0,(pad.buttons&kRightShoulder)!=0,dt,kTogether,kHoldSeconds);
+            sonyBlocked.step(false,ds.valid && (ds.bits&vice_ds::Left)!=0,ds.valid && (ds.bits&vice_ds::Right)!=0,dt,kTogether,kHoldSeconds);
+            if(blockedPress.shown||sonyBlocked.shown){
+                if(!wasVisible){
+                    va_support::note(va_support::Event::blocked);
+                    logLine("Rewind: controls pressed during protected interval");
+                }
+                drawText("Rewind paused - wait for gameplay",0.5f,0.14f,0.027f,0xFFFFFFFF,1);
+            }
             continue;
         }
-        blockedPress={};
+        sonyBlocked={};blockedPress={};
         const Ped me = PLAYER::PLAYER_PED_ID();
         const auto boundary=playerBoundary(me);
         const bool unfit = boundary!=vice_recovery::Boundary::clear;
@@ -2735,6 +2753,8 @@ void scriptMain() {
             logLine(g_key ? "Rewind: Backtick held" : (g_dsHeld ? (g_ps4Hold ? "Rewind: DualShock 4 L1 + R1 held" :
                                                                    "Rewind: DualSense L1 + R1 held") :
                     "Rewind: controller hold"));
+            va_support::note(g_key ? va_support::Event::keyboard :
+                g_dsHeld ? (g_ps4Hold ? va_support::Event::ps4 : va_support::Event::ps5) : va_support::Event::pad);
             startRewind();
             cursor = g_clock;
             last = now();  // what the start took is not time to go back

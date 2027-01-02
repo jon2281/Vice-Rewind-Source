@@ -24,3 +24,7 @@ The native Sony input reader uses the report layouts described by [kunaiss and t
 ## Vice Rewind 5.3.1 · January 1, 2027
 
 jon2281 adapted the shoulder reader for DualShock 4. Thanks to OkinawaGaijin for reporting the wired L1 + R1 problem. The included source and optional local tester are covered by the project’s GPL v3 license. We checked the controller report formats against the [Linux PlayStation driver](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-playstation.c) and [SDL PS4 support](https://github.com/libsdl-org/SDL/blob/main/src/joystick/hidapi/SDL_hidapi_ps4.c).
+
+## 5.3.2 update
+
+Changes by jon2281, January 2027. Vehicle trail safeguards, a renderer fallback and the shared Windows report utility. Thanks to GTA6forever736 for the aircraft and boat report and OkinawaGaijin for controller feedback. AI tools assisted with code, documentation and diagrams. The example reports contain made-up data.

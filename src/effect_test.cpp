@@ -22,6 +22,20 @@ int main() {
     s = effect::parse("effect = basic\nstyle = red\nbackground_strength = 50\ncopies = 4\nspacing = 0.8\nduration = 2.5\ncopy_start = 112233\ncopy_middle = 445566\ncopy_end = 778899\n");
     CHECK(s.kind == Kind::Basic && s.world == 0xFF2020 && s.worldStrength > 0.49f && s.worldStrength < 0.51f && s.copies == 4 && s.spacing > 0.79f && s.life > 2.49f && s.from == 0x112233 && s.middle == 0x445566 && s.to == 0x778899);
     CHECK(effect::parse("effect = none").kind == Kind::None);
-    puts("effect: ok");
+    int cases=0;
+    for (int h : {-1,0,1,71}) for (Kind k : {Kind::None,Kind::Basic,Kind::Sandevistan}) {
+        Kind drawn=effect::effectiveKind(k,h);
+        if(k!=Kind::Sandevistan)CHECK(drawn==k);
+        else if(h<=0)CHECK(drawn==Kind::Basic);
+        else CHECK(drawn==k);
+        for(int n : {0,1,6,16}) {
+            CHECK(effect::allowPool(k,h,n)==(h>0 && k==Kind::Sandevistan && n>0));
+            ++cases;
+        }
+    }
+    CHECK(effect::kind()==Kind::Basic); // default settings, absent hook
+    // An unsupported host must return before even asking for game natives.
+    effect::frame(Ped{}, nullptr, nullptr, .016);
+    printf("effect: %d settings checks, no-render overlay and no world calls passed\n", cases);
     return 0;
 }

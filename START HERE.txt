@@ -1,4 +1,4 @@
-VICE REWIND    /    5.3.1    /    WINDOWS x64
+VICE REWIND    /    5.3.2    /    WINDOWS x64
 Based on Tenet-VI by Wilnox23. Open First drive.html for pictures.
 
 INSTALL OR UPDATE
@@ -8,8 +8,15 @@ INSTALL OR UPDATE
 2. Move any existing Rewind.asi or Tenet-VI plug-in out of active plugins
    and mods folders. Keep the backup outside the launcher. Preserve your
    settings. Use one rewind plug-in at a time.
-3. Copy plugins\Rewind.asi into your launcher's plugins folder. Enable
-   that file in your active mod profile if required. Leave Source alone.
+3. Extract the ZIP. Copy Rewind.asi and ViceReport.exe from plugins
+   into the launcher's plugins folder. Enable Rewind in your active
+   profile if needed. Already using Vice Air R5.5.1? Keep its identical
+   ViceReport.exe. The Source folder stays outside the game.
+
+WHAT CHANGED
+
+The trail effect now skips boats and aircraft. One boat, a Dodo and
+a Buzzard stayed single in the Tequila test. No automatic rewind.
 
 YOUR FIRST REWIND
 
@@ -33,21 +40,29 @@ You can use the controller directly without installing a remapper.
 
 MUSIC AND SETTINGS
 
-Vice Rewind works alone. The optional Vice Air Radio R5.5 adds its
+Vice Rewind works alone. The optional Vice Air Radio R5.5.1 adds its
 Rewind Settings pause page, scene coordination, same-song music recovery
-and Nina reactions. Pair 5.3.1 with R5.5. Skip the older 5.2
-radio add-on with R5.5.
+and Nina reactions. Pair 5.3.2 with R5.5.1. Skip the older 5.2
+radio add-on with R5.5.1.
 
 Use free roam first. A completed death, story flag, conversation, criminal
 record or removed world object may not be restored. Cars may stop, move
 unexpectedly or disappear. Rewind cannot replace a save or checkpoint.
 See OPTIONS.md for the optional faster low-health hold.
 
+REPORT AN ISSUE
+
+Open Pause > Report an issue with Vice Air R5.5.1, or run ViceReport.exe
+in plugins. Choose your mod. Review your notes, any recent mod events
+and a picture if you choose one. Use Copy ZIP and paste into a chat.
+You decide where to send it. No GitHub account needed. Open
+Report an issue.html for pictures.
+
 RESTORE
 
 Close the game and launcher. Move just the new Rewind.asi outside the
 plugins folder. Restore the previous plug-in from your backup if needed.
-Restore any settings you changed. Leave your saves and Vice Air files alone.
+Keep ViceReport.exe if you use Vice Air. Leave saves and settings in place.
 
 Source and credits   https://github.com/jon2281/Vice-Rewind-Source
 Original project     https://github.com/Wilnox23/Tenet-VI

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="224" viewBox="0 0 1080 224" role="img" aria-labelledby="t d">
+<title id="t">Report an issue · no account required</title><desc id="d">Open ViceReport or use Pause with Vice Air. Review any events and screenshot. Copy ZIP and paste into a chat that supports files.</desc>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#f5f7ff">
+
+<rect width="1080" height="224" rx="24" fill="#101a30"/>
+<defs><linearGradient id="rule"><stop stop-color="#5cead4"/><stop offset=".52" stop-color="#88c5fb"/><stop offset="1" stop-color="#ff99b0"/></linearGradient></defs>
+<path d="M52 48h968" stroke="url(#rule)" opacity=".5" stroke-width="3" stroke-dasharray="2 10"/>
+<g stroke-linejoin="round" stroke-linecap="round">
+ <circle cx="54" cy="48" r="30" fill="#66e8d4"/><path d="M42 37h24v18H51l-8 7 1-7h-2zM49 43h10m-10 6h6" fill="none" stroke="#0c1931" stroke-width="3"/>
+ <circle cx="413" cy="48" r="30" fill="#9ad5ff"/><path d="M398 48q15-20 30 0-15 20-30 0z" fill="none" stroke="#0c1931" stroke-width="3"/><circle cx="413" cy="48" r="5" fill="#0c1931"/>
+ <circle cx="772" cy="48" r="30" fill="#ff9db6"/><path d="M760 44v17h17v-5m-10-19h17v17h-17z" stroke="#0c1931" stroke-width="3" fill="none"/>
+</g>
+<g font-size="28" font-weight="700"><text x="29" y="117">1   Open the form</text><text x="388" y="117">2   Review report</text><text x="747" y="117">3   Copy ZIP</text></g>
+<g font-size="22" fill="#c9d9f0"><text x="29" y="158">Run ViceReport.exe or use</text><text x="29" y="189">Pause with Vice Air.</text><text x="388" y="158">Check your notes, events</text><text x="388" y="189">and any picture you chose.</text><text x="747" y="158">Paste it into a chat.</text><text x="747" y="189">You decide when to send.</text></g>
+</g></svg>

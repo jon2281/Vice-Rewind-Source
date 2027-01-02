@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="316" viewBox="0 0 1080 316" role="img" aria-labelledby="t d">
+<title id="t">Vice Rewind 5.3.2 · Vehicle duplication fix</title><desc id="d">One boat, one Dodo plane and one Buzzard helicopter stayed single in the Tequila test.</desc>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#f5f7ff">
+
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#111d37"/><stop offset=".55" stop-color="#323763"/><stop offset=".98" stop-color="#925275"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffdf85"/><stop offset=".98" stop-color="#fa789a"/></linearGradient>
+ <clipPath id="outer"><rect width="1080" height="316" rx="25"/></clipPath>
+</defs>
+<g clip-path="url(#outer)">
+ <rect width="1080" height="316" fill="#101b31"/><rect width="1080" height="194" fill="url(#sky)"/>
+ <circle cx="540" cy="151" r="86" fill="url(#sun)"/><path d="M0 142H1300" stroke="#352e58" stroke-width="1"/><path d="M0 155H1300" stroke="#352e58" stroke-width="1"/><path d="M0 168H1300" stroke="#352e58" stroke-width="1"/><path d="M0 181H1300" stroke="#352e58" stroke-width="1"/><path d="M0 194H1300" stroke="#352e58" stroke-width="1"/>
+ <g fill="#2e2b50" opacity=".64"><path d="M0 181v-8h13V181z"/><path d="M30 181v-30h27V181z"/><path d="M60 181v-52h25V181z"/><path d="M90 181v-27h23V181z"/><path d="M120 181v-49h21V181z"/><path d="M150 181v-24h19V181z"/><path d="M180 181v-46h17V181z"/><path d="M210 181v-21h15V181z"/><path d="M240 181v-43h13V181z"/><path d="M270 181v-18h27V181z"/><path d="M300 181v-40h25V181z"/><path d="M330 181v-15h23V181z"/><path d="M360 181v-37h21V181z"/><path d="M390 181v-12h19V181z"/><path d="M420 181v-34h17V181z"/><path d="M450 181v-9h15V181z"/><path d="M480 181v-31h13V181z"/><path d="M510 181v-53h27V181z"/><path d="M540 181v-28h25V181z"/><path d="M570 181v-50h23V181z"/><path d="M600 181v-25h21V181z"/><path d="M630 181v-47h19V181z"/><path d="M660 181v-22h17V181z"/><path d="M690 181v-44h15V181z"/><path d="M720 181v-19h13V181z"/><path d="M750 181v-41h27V181z"/><path d="M780 181v-16h25V181z"/><path d="M810 181v-38h23V181z"/><path d="M840 181v-13h21V181z"/><path d="M870 181v-35h19V181z"/><path d="M900 181v-10h17V181z"/><path d="M930 181v-32h15V181z"/><path d="M960 181v-54h13V181z"/><path d="M990 181v-29h27V181z"/><path d="M1020 181v-51h25V181z"/><path d="M1050 181v-26h23V181z"/></g>
+ <path d="M0 178h1080v20H0z" fill="#1a2947"/><path d="M0 198h1080v118H0z" fill="#101b31"/>
+ <path d="M0 178h1080" stroke="#f3ada4" stroke-width="2" opacity=".7"/>
+ <path d="M10 189h95m96-4h74m-52 7h106m60-5h71m9-3h136m-101 7h174m215-6h123m-293 6h88" stroke="#8394ba" stroke-linecap="round" stroke-width="3"/>
+ <text x="32" y="39" font-size="19" font-weight="700" letter-spacing="2.2" fill="#ffe490">5.3.2   /   VEHICLE FIX</text>
+ <text x="1047" y="39" text-anchor="end" font-size="19" font-weight="600" fill="#d6e1f2">Tequila Native  ·  In-game checks</text>
+ <g transform="translate(43 63)" stroke="#10192e" stroke-linejoin="round" stroke-width="4">
+  <path d="m25 76-18 9 5 23h24l6-32z" fill="#ff9b86"/><path d="M35 83h78l19-31h49l39 28 49-6-30 25-32 12H52Z" fill="#f9f4df"/>
+  <path d="m126 77 14-19h36l25 18z" fill="#2d5370"/><path d="m161 56 4 21M136 51l-10-10" fill="none"/>
+  <path d="m33 83 245-11-28 20-49 21H47Z" fill="#6be5d8"/>
+  <path d="m39 92 188-6-27 11H45" stroke="none" fill="#177b88"/>
+  <path d="M9 113q16-8 32 0t32 0t32 0t32 0t32 0t32 0t32 0t32 0" fill="none" stroke="#b4f9eb" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(400 56) rotate(-6 140 60)" stroke="#151b33" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m20 60-11-37h15l31 31 76-3 33-20h27l27 17 33 3 13 9-11 13H148l-89-7Z" fill="#fff4d4"/>
+  <path d="M156 51l14-14h20l19 14Z" fill="#284462"/><path d="M184 37v15m82-19v55m-150-18 10 24m75-22 15 24" fill="none"/>
+  <path d="M100 93h142l-13 10H107Z" fill="#ffe485"/><path d="M130 48 67 18h47l57 19Z" fill="#f9888d"/>
+  <path d="M261 61H80l37 7h130" fill="#fa8991" stroke="none"/><path d="M176 55 78 91H45l75-39Z" fill="#faf2d6"/>
+  <path d="M53 88h27l27-10H84zM16 30l8 23h21z" fill="#fc797b" stroke="none"/>
+ </g>
+ <g transform="translate(761 64) rotate(3 144 55)" stroke="#10192e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8 20h236m-115-1v20M51 90h128q16-1 21-10M87 75l-8 15m69-16 13 16" fill="none" stroke="#c7dfef" stroke-width="5"/>
+  <path d="m53 58 58-23h36l23 16 68-15 11-26h12l-3 32-85 26-13 11H65L45 67Z" fill="#ff9496"/>
+  <path d="M56 54q18-17 49-17h21v41H63L42 69z" fill="#f9eadb"/>
+  <path d="M56 57q12-14 31-15l-8 22H50zM94 43h24v20H89z" fill="#365977"/>
+  <path d="M133 47h19l9 12h-28z" fill="#345573"/>
+  <circle cx="251" cy="35" r="17" fill="none" stroke="#e7f0ff" stroke-width="3"/><path d="m242 25 18 20m-18 0 18-20" stroke="#e7f0ff" stroke-width="3"/>
+ </g>
+ <path d="M360 221v73m360-73v73" stroke="#31425d" stroke-width="2"/>
+ <g transform="translate(178 253)"><circle cx="-106" cy="-7" r="15" fill="#67ead7"/><path d="m-113-7 5 5 9-10" fill="none" stroke="#0c172a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="-80" font-weight="700" font-size="26">Boat</text><text x="-80" y="31" fill="#bccde3" font-size="21">One after 24 sec</text></g><g transform="translate(538 253)"><circle cx="-106" cy="-7" r="15" fill="#67ead7"/><path d="m-113-7 5 5 9-10" fill="none" stroke="#0c172a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="-80" font-weight="700" font-size="26">Dodo plane</text><text x="-80" y="31" fill="#bccde3" font-size="21">One after 30 sec</text></g><g transform="translate(898 253)"><circle cx="-106" cy="-7" r="15" fill="#67ead7"/><path d="m-113-7 5 5 9-10" fill="none" stroke="#0c172a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="-80" font-weight="700" font-size="26">Buzzard</text><text x="-80" y="31" fill="#bccde3" font-size="21">One after 20 sec</text></g>
+</g>
+</g></svg>

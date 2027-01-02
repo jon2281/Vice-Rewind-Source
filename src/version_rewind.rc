@@ -1,8 +1,8 @@
 #include <windows.h>
 #pragma code_page(65001)
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 5,3,0,0
-PRODUCTVERSION 5,3,0,0
+FILEVERSION 5,3,2,0
+PRODUCTVERSION 5,3,2,0
 FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
 FILEFLAGS 0x0L
 FILEOS VOS_NT_WINDOWS32
@@ -14,12 +14,12 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "CompanyName", "jon2281 and contributors"
-   VALUE "FileDescription", "Vice Rewind 5.3"
-   VALUE "FileVersion", "5.3.0"
+   VALUE "FileDescription", "Vice Rewind 5.3.2"
+   VALUE "FileVersion", "5.3.2"
    VALUE "InternalName", "rewind"
    VALUE "OriginalFilename", "Rewind.asi"
    VALUE "ProductName", "Vice Rewind"
-   VALUE "ProductVersion", "5.3"
+   VALUE "ProductVersion", "5.3.2"
    VALUE "Comments", "Based on Tenet-VI by Wilnox23 and contributors."
   END
  END

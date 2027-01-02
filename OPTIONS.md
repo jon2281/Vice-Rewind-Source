@@ -1,10 +1,10 @@
-# Vice Rewind 5.3.1
+# Vice Rewind 5.3.2
 
 Vice Rewind is a fork of [Tenet-VI by Wilnox23](https://github.com/Wilnox23/Tenet-VI). See [the guide](README.md), [what changed](CHANGES.md), [building and testing](BUILD.md) and [credits](CREDITS.md).
 
-Use the single `plugins/Rewind.asi` from the archive. The SDK, test simulator and source stay outside your game. Rewind stores up to 15 seconds of recent play. Start with free roam. Its history covers selected parts of the world, so a rewind may leave events, dialogue or vehicles changed. Save normally.
+Copy `Rewind.asi` and the shared `ViceReport.exe` from the ZIP’s `plugins` folder. The SDK, test simulator and source stay outside your game. Rewind stores up to 15 seconds of recent play. Start with free roam. Its history covers selected parts of the world, so a rewind may leave events, dialogue or vehicles changed. Save normally.
 
-## Does 5.3.1 rewind automatically?
+## Does 5.3.2 rewind automatically?
 
 **No. You start every rewind.** The optional setting changes the controller hold time. The rewind speed and 15-second history stay the same.
 
@@ -16,7 +16,7 @@ Use the single `plugins/Rewind.asi` from the archive. The SDK, test simulator an
 
 Keep holding to go farther back. Release to resume. You must still be alive. The low-health warning can last two seconds after a big hit. Gradual damage may never trigger it. You can always try a normal manual hold before you die.
 
-[Last Chance](NEXT.md#next-private-test--last-chance) is an optional automatic rewind experiment in a private test build. No setting in the 5.3.1 download enables it.
+[Last Chance](NEXT.md#next-private-test--last-chance) is an optional automatic rewind experiment in a private test build. No setting in the 5.3.2 download enables it.
 
 ## Faster hold when injured
 
@@ -26,4 +26,4 @@ Keep holding to go farther back. Release to resume. You must still be alive. The
 
 ## Music
 
-The optional Vice Air R5.5 supplies the pause menu integration and supported music recovery. For a simple test choose a seekable song with at least 25 seconds already played. Hold both shoulders briefly and release. When crossing a song change or a protected scene, the radio can skip the seek. Live streams have no guaranteed seek history.
+The optional Vice Air R5.5.1 supplies the pause menu integration and supported music recovery. For a simple test choose a seekable song with at least 25 seconds already played. Hold both shoulders briefly and release. When crossing a song change or a protected scene, the radio can skip the seek. Live streams have no guaranteed seek history.

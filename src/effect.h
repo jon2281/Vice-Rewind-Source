@@ -8,6 +8,14 @@
 namespace effect {
 
 enum class Kind { None, Basic, Sandevistan };
+// Only the coloured effect needs the Present callback. Do not allocate
+// copies of people or vehicles if the host cannot draw them.
+constexpr Kind effectiveKind(Kind selected, int presentId) noexcept {
+    return selected==Kind::Sandevistan && presentId<=0 ? Kind::Basic : selected;
+}
+constexpr bool allowPool(Kind selected,int presentId,int count) noexcept {
+    return effectiveKind(selected,presentId)==Kind::Sandevistan && count>0;
+}
 struct Settings {
     Kind kind = Kind::Sandevistan;
     uint32_t world = 0x00FF60, from = 0x2090FF, middle = 0x20E0E0, to = 0x40FF80;  // RRGGBB; the copies' from the nearest to the farthest

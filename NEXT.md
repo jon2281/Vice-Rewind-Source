@@ -1,31 +1,22 @@
-# Vice Rewind 5.3.1 · Testing and roadmap
+# Vice Rewind 5.3.2 · Testing and roadmap
 
-[Setup](README.md) · [Windows download](https://github.com/jon2281/Vice-Rewind/releases/download/v5.3.1/Vice-Rewind-5.3.1-Windows-x64.zip) · [Release notes](https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3.1) · [Credits](CREDITS.md)
+[Setup](README.md) · [Windows download](https://github.com/jon2281/Vice-Rewind/releases/download/v5.3.2/Vice-Rewind-5.3.2-Windows-x64.zip) · [Release notes](https://github.com/jon2281/Vice-Rewind/releases/tag/v5.3.2) · [Credits](CREDITS.md)
 
-## In 5.3.1
+## In 5.3.2
 
-Hold the two shoulders together on a DualShock 4 or DualSense, use Xbox LB + RB or hold the backtick key. A timer shows how much history is left. The new limit message waits for release. Recovery after repeated seeks and traffic restoration have been adjusted.
+**Fixed a cause of repeated boats, planes and helicopters.** Rewind could prepare extra copies of the current vehicle for a trail effect, even before you pressed rewind. It now skips aircraft, watercraft and unknown types. Thank you to **GTA6forever736** for reporting this.
 
-![Drive, rewind and release](docs/rewind-drive.svg)
+- Limited how often a missing road vehicle copy can be requested. The basic effect is used when the trail renderer is unavailable.
+- Added the protected-scene hint to native PlayStation input. Hold L1 + R1 on PS4 or PS5, LB + RB on Xbox, or the backtick key on a keyboard.
+- Manual rewind still covers up to 15 seconds. The experimental automatic low-health mode stays in private testing.
 
-## Next private test · Last Chance
+![First steps](docs/vehicle-fix.svg)
 
-**Version 5.3.1 requires a button press.** [Faster hold](OPTIONS.md) shortens the wait during a low-health warning. You still start the rewind yourself.
+## What we checked
 
-We’re testing an optional **Auto rewind** setting for free roam. Pick **Off** (the default), **1%**, **2%** or **3%** under **Pause → Rewind Settings**. If a hit leaves you alive at or below your chosen limit, Last Chance will look for a healthier moment about three seconds back, or up to five seconds back if needed.
+**How we checked it.** In Tequila 1.1.0 Native, one boat, a Mammoth Dodo and a Buzzard stayed single through separate checks. The player confirmed each visually and the log showed the effect being skipped. The release build passed 25 tests including 574 trail checks and 48 renderer checks. The reporter passed 251 offline checks. The in-game checks used a test build. The renderer fallback was tested offline.
 
-The simulated checks covered missions, menus, cutscenes, repeated hits and manual control. In-game testing is still ahead. A hit that goes straight to zero can get through. Last Chance cannot undo a completed death.
-
-## Controller checks in 5.3.1
-
-We reproduced the missing input in 5.3. The fix passed checks for both wired DualShock 4 report formats. A USB DualSense presented to Windows as a **virtual DualShock 4 v2** started and stopped two rewinds in the ViceHook simulator. The test excluded native PS5 input. L1 alone left rewind idle.
-
-The release build passed 24 project tests and 37 controller scenarios, including Bluetooth report samples, disconnects, buttons held at reconnect, the phone and pause menu. **A physical DualShock 4 in Tequila still needs confirmation.**
-
-## Earlier checks in 5.3
-
-- **In game** · One 15-second hold and three shorter holds worked on DualSense. L1 alone still opened the item wheel. YouTube Music confirmed four same-song seeks. Two new Nina recordings played clearly.
-- **In the ZIP** · 24 offline tests passed. Installation and rollback checks covered a new folder, an upgrade and a setup paired with Vice Air. The original profile, radio and test save were unchanged after rollback.
+The vehicle test session also included a full 15-second DualSense rewind and three shorter holds. During the first hold eight original traffic vehicles were unavailable at release. That count does not tell us which were visible. The fix targets unwanted copies of the current vehicle.
 
 ## Known issues and next tests
 
@@ -38,8 +29,18 @@ The release build passed 24 project tests and 37 controller scenarios, including
 
 **Later research** · More reliable vehicle and pedestrian recovery. Rewind is a short driving history. It cannot restore an entire save, relationship or criminal profile.
 
-## Test setup
+## Next private test · Last Chance
 
-For 5.3 we drove in offline Story Mode with Vodka Continued 1.1.4 Legacy and VISE 1.2.1. The release passed offline checks with VISE 1.2.2. A clean Windows install and more in-game checks are still open.
+**Version 5.3.2 requires a button press.** [Faster hold](OPTIONS.md) shortens the wait during a low-health warning. You still start the rewind yourself.
 
-**VISE 1.2.5** · A separate Vice Air build passed offline checks for both pause menus. We still need an in-game check. The [menu guide](https://github.com/jon2281/GTA-6-Custom-Radio-Station/blob/vice-air/docs/pause-row.md) covers the public radio. Manual rewind works independently of the optional radio menu.
+We’re testing an optional **Auto rewind** setting for free roam. In the private build the choices are **Off** (the default), **1%**, **2%** or **3%** under **Pause → Rewind Settings**. If a hit leaves you alive at or below your chosen limit, Last Chance will look for a healthier moment about three seconds back, or up to five seconds back if needed.
+
+The simulated checks covered missions, menus, cutscenes, repeated hits and manual control. In-game testing is still ahead. A hit that goes straight to zero can get through. Last Chance cannot undo a completed death.
+
+## What still needs a player check
+
+- A physical DualShock 4 over USB on Tequila. The earlier PS4 check used a virtual controller.
+- More boat and aircraft models, switching vehicles and reloading a save.
+- A first install on a second PC and a report with the menu closed.
+
+[How reporting works](docs/reporting.md) · [Supported radio menus](https://github.com/jon2281/GTA-6-Custom-Radio-Station/blob/vice-air/docs/pause-row.md)
