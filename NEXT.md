@@ -23,7 +23,7 @@ The vehicle test session also included a full 15-second DualSense rewind and thr
 | Area | What can happen | What we’ll test next |
 | --- | --- | --- |
 | Traffic | Nearby vehicles can bounce, stop or disappear. | Compare the same route at two speeds. Watch the right lane and the first seconds after release. |
-| Input | Pressing L1 early can open the item wheel. | Try a physical USB DualShock 4 in Tequila, then check Bluetooth, DualSense, Xbox and keyboard. |
+| Input | Pressing L1 early can open the item wheel. | Repeat the wired test on a second DualShock 4, then check Bluetooth, DualSense, Xbox and keyboard. |
 | Music | A track change or too little history can interrupt a seek. | Repeat holds near a track boundary and after a pause. |
 | Story events | A conversation, scripted event or completed death may stay changed. | Check safer boundaries in free roam and scripted scenes. |
 
@@ -39,7 +39,7 @@ The simulated checks covered missions, menus, cutscenes, repeated hits and manua
 
 ## What still needs a player check
 
-- A physical DualShock 4 over USB on Tequila. The earlier PS4 check used a virtual controller.
+- OkinawaGaijin confirmed that the PS4 fix worked after reporting the issue with a wired controller on Tequila. Our own test used a virtual DualShock 4. Another model and a Bluetooth test would help.
 - More boat and aircraft models, switching vehicles and reloading a save.
 - A first install on a second PC and a report with the menu closed.
 

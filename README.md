@@ -27,7 +27,7 @@ Based on [Tenet-VI by Wilnox23](https://github.com/Wilnox23/Tenet-VI/tree/v0.8.7
 
 Release both shoulders first. Press them within a quarter second of each other and hold for about a second. Hold L1 by itself to open the item wheel. If nothing happens, try the backtick key with the game in focus and menus closed.
 
-For PS4, both standard DualShock 4 formats passed software checks. A virtual DualShock 4 started two holds in the simulator. We still welcome a check with a wired PS4 controller in Tequila. Thank you to OkinawaGaijin for reporting the input issue.
+For PS4, both standard DualShock 4 formats passed software checks. A virtual DualShock 4 started two holds in the simulator. OkinawaGaijin, who reported the wired PS4 issue on Tequila, confirmed the fix on their controller. More feedback on Bluetooth is welcome.
 
 To go back, close the game and launcher. Move the new Rewind.asi outside the active folder. Restore your backed-up plug-in. Keep the reporter if Vice Air uses it.
 
@@ -47,9 +47,13 @@ The trail effect used to prepare vehicle copies even before rewind. We disabled 
 
 Open **`plugins\ViceReport.exe`** while the game is running. If Vice Air R5.5.1 is installed, **Pause → Report an issue** opens the same form.
 
-Choose your mod, describe what happened and review the report. You can include up to 60 seconds of mod events and choose an existing screenshot. **Copy ZIP** lets you paste the file into a chat without a GitHub account. You decide when to send it. [See the form and privacy details](docs/reporting.md).
+1. Describe the problem. Include your launcher, mod version and what you expected. You can add the last 60 seconds of mod events and one screenshot.
+2. Select **Review report**. Check for private info, then choose **Copy ZIP**.
+3. Open a Discord DM with **jfox64**, paste with **Ctrl+V** and press **Send**. If needed, send a friend request first.
 
-![Open the form, review and copy the ZIP](docs/report-steps.svg)
+**No GitHub account needed.** Copying the ZIP keeps it on your PC until you send it. [Picture guide and privacy details](docs/reporting.md).
+
+![Review report, Copy ZIP and where to send the file on Discord](docs/report-discord.png)
 
 **Known limits** · Other traffic can still stop, move or disappear. Rewind cannot undo a completed death. Dialogue, relationships, criminal history and scripted events may stay changed. Keep saving normally.
 

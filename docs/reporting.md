@@ -1,8 +1,10 @@
 # Report an issue
 
-**You can make and share a report without a GitHub account.** Use the same reporter for Vice Rewind, Vice Air Radio or a written Vodka Presence report.
+A report helps me reproduce a bug. The ZIP contains your notes, plus recent mod events and one screenshot if you choose to include them. You can send it to **jfox64** on Discord without a GitHub account.
 
-![Open the form, review the contents and copy a ZIP](report-steps.svg)
+**In a hurry?** Choose **Review report → Copy ZIP**. Open a direct message with **jfox64** in Discord. Paste with **Ctrl+V**, check the recipient and press **Send**. If you can’t message me yet, send a friend request to **jfox64** first. Copying the file alone leaves it on your PC.
+
+![The two reporter buttons and a sample Discord message to jfox64](report-discord.png)
 
 ## 1. Open the form
 
@@ -16,7 +18,13 @@ Both releases use the same `ViceReport.exe`. Keep one copy in the active `plugin
 
 ## 2. Describe what you saw
 
-Choose the affected mod. Include your launcher, mod version, what you pressed, what you expected and what happened. For example, “Tequila Native, Rewind 5.3.2. I entered a helicopter in free roam and saw a second one before I held rewind.”
+Choose the affected mod, then give the report a short title. A useful description includes the launcher, mod version, steps, expected result and what you saw. For Vodka Presence, describe what Discord showed.
+
+**Example**
+
+> Tequila Native, Vice Air R5.5.1. I pressed Next on the radio wheel. I expected the cover to change with the song. The title updated, but the previous cover stayed until I reopened the wheel.
+
+The pictures below show a sample Rewind report.
 
 ![Example of the Windows report form with a sample picture](report-write.png)
 
@@ -28,7 +36,16 @@ While the game is running you can include up to **60 seconds of recent mod event
 
 ![Review window with Save ZIP and Copy ZIP](report-review.png)
 
-- **Copy ZIP** saves the file locally. Paste it with **Ctrl+V** into a chat that accepts files. Confirm the recipient and choose Send in that app. You can also drag the ZIP from **Folder**.
+### Send a direct message on Discord
+
+1. Select **Review report**. Check your text, picture and events. Use **Edit** to remove anything you don’t want to share.
+2. Select **Copy ZIP**. Open Discord and start a direct message with **jfox64**. If direct messages are unavailable, send a friend request to **jfox64** and wait for it to be accepted.
+3. Press **Ctrl+V** in that conversation. Check the ZIP is attached and press **Send**. If pasting fails, use **Save ZIP** and drag the file into the chat instead.
+
+Keep personal details out of your message and picture. Please use a DM for the ZIP. A public comment on a mod page is fine for a short description.
+
+### Other options
+
 - **Save ZIP** opens its folder under `%LOCALAPPDATA%\Vice Mods\Reports`. The ZIP contains `Report.txt` plus `Timeline.txt` and `Screenshot.png` only when included. A selected image also has a local copy beside the ZIP.
 - **GitHub draft** is available under **Show GitHub options**. It sends the draft text to GitHub when you open the prefilled page. Longer reports may need a paste. Drag the picture into the draft if you want it attached. Submit only when ready. **Published issues are public.** With a signed-in GitHub CLI, a separate confirmation lets you post directly.
 
